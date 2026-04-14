@@ -1,0 +1,34 @@
+{
+  "name": "@ai-dup-code-agent/similarity",
+  "version": "0.1.0",
+  "description": "Similarity engine for AI Dup Code Agent",
+  "type": "module",
+  "main": "./dist/cosine.js",
+  "types": "./dist/cosine.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/cosine.js",
+      "types": "./dist/cosine.d.ts"
+    },
+    "./threshold": {
+      "import": "./dist/threshold.js",
+      "types": "./dist/threshold.d.ts"
+    },
+    "./cluster": {
+      "import": "./dist/cluster.js",
+      "types": "./dist/cluster.d.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc --build",
+    "dev": "tsc --build --watch",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@ai-dup-code-agent/types": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "typescript": "^5.4.0"
+  }
+}

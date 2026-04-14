@@ -1,0 +1,35 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "baseUrl": ".",
+    "paths": {
+      "@dup-agent/*": ["packages/*/src"],
+      "@ai-dup-code-agent/types": ["packages/types/src/index.ts"],
+      "@ai-dup-code-agent/parser": ["packages/parser/src/parse.ts"],
+      "@ai-dup-code-agent/parser/extractFunctions": ["packages/parser/src/extractFunctions.ts"],
+      "@ai-dup-code-agent/parser/normalize": ["packages/parser/src/normalize.ts"],
+      "@ai-dup-code-agent/embeddings": ["packages/embeddings/src/embed.ts"],
+      "@ai-dup-code-agent/similarity": ["packages/similarity/src/cosine.ts"],
+      "@ai-dup-code-agent/similarity/threshold": ["packages/similarity/src/threshold.ts"],
+      "@ai-dup-code-agent/similarity/cluster": ["packages/similarity/src/cluster.ts"],
+      "@ai-dup-code-agent/scanner": ["packages/scanner/src/scanRepo.ts"],
+      "@ai-dup-code-agent/reporter": ["packages/reporter/src/index.ts"]
+    },
+    "lib": ["ES2022"],
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "outDir": "dist",
+    "rootDir": "src",
+    "composite": true,
+    "incremental": true
+  },
+  "exclude": ["node_modules", "dist", "**/*.test.ts", "**/*.spec.ts"]
+}

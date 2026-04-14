@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "src"
+  },
+  "include": ["src", "../../typings"],
+  "references": [
+    { "path": "../../packages/types" },
+    { "path": "../../packages/parser" },
+    { "path": "../../packages/embeddings" },
+    { "path": "../../packages/similarity" },
+    { "path": "../../packages/scanner" },
+    { "path": "../../packages/reporter" }
+  ]
+}

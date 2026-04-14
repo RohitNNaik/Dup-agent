@@ -1,0 +1,30 @@
+{
+  "name": "@ai-dup-code-agent/scanner",
+  "version": "0.1.0",
+  "description": "Orchestrator / core agent brain for AI Dup Code Agent",
+  "type": "module",
+  "main": "./dist/scanRepo.js",
+  "types": "./dist/scanRepo.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/scanRepo.js",
+      "types": "./dist/scanRepo.d.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc --build",
+    "dev": "tsc --build --watch",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@ai-dup-code-agent/types": "workspace:*",
+    "@ai-dup-code-agent/parser": "workspace:*",
+    "@ai-dup-code-agent/embeddings": "workspace:*",
+    "@ai-dup-code-agent/similarity": "workspace:*",
+    "glob": "^10.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "typescript": "^5.4.0"
+  }
+}

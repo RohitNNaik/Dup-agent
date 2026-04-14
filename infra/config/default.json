@@ -1,0 +1,21 @@
+{
+  "scanner": {
+    "maxFileSizeKB": 500,
+    "includeExtensions": [".ts", ".tsx", ".js", ".jsx", ".py", ".java", ".go"],
+    "excludeDirs": ["node_modules", "dist", "build", ".git", ".turbo", "coverage"]
+  },
+  "embeddings": {
+    "provider": "openai",
+    "model": "text-embedding-3-small",
+    "batchSize": 100,
+    "localModelPath": "Xenova/all-MiniLM-L6-v2"
+  },
+  "similarity": {
+    "threshold": 0.90,
+    "clusterMinSize": 2
+  },
+  "reporter": {
+    "format": "console",
+    "outputDir": "./reports"
+  }
+}

@@ -1,0 +1,16 @@
+version: '3.9'
+
+services:
+  dupcode:
+    build:
+      context: ../../
+      dockerfile: infra/docker/Dockerfile
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - EMBEDDING_PROVIDER=${EMBEDDING_PROVIDER:-openai}
+      - SIMILARITY_THRESHOLD=${SIMILARITY_THRESHOLD:-0.90}
+    volumes:
+      # Mount the target repo as read-only inside the container
+      - ${SCAN_TARGET_PATH:-./}:/repo:ro
+      - ./reports:/app/reports
+    command: scan --path /repo --format json --output /app/reports/report.json

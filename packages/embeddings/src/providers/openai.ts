@@ -1,8 +1,17 @@
 import OpenAI from 'openai';
 
-const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-
 const MODEL = 'text-embedding-3-small';
+
+// Lazy client — created only when openAIEmbed is first called so that
+// importing this module never throws if OPENAI_API_KEY is not set.
+let client: OpenAI | null = null;
+
+function getClient(): OpenAI {
+  if (!client) {
+    client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+  }
+  return client;
+}
 
 /**
  * Generate embeddings using OpenAI's text-embedding-3-small model.
@@ -11,7 +20,7 @@ const MODEL = 'text-embedding-3-small';
 export async function openAIEmbed(texts: string[]): Promise<number[][]> {
   if (texts.length === 0) return [];
 
-  const response = await client.embeddings.create({
+  const response = await getClient().embeddings.create({
     model: MODEL,
     input: texts,
     encoding_format: 'float',

@@ -1,0 +1,1048 @@
+<h3>
+  <a href="https://github.com/RohitNNaik/ai-dup-code-agent" style="text-decoration: none;">AI Duplicate Code Agent</a>
+  <span> </span>is an AI-powered monorepo tool that detects semantically duplicate or near-duplicate code across your codebase using embeddings and vector similarity. This agent goes beyond simple text matching to understand the semantic meaning of code, finding functionally similar code even when variable names, formatting, or minor logic differs.<br/>
+  <br/>
+</h3>
+<p class="p1">Features provided:<span class="Apple-tab-span"> </span>
+</p>
+<ol>
+  <li><strong>Semantic Detection</strong>: Uses AI embeddings to find functionally similar code, not just text matches</li>
+  <li><strong>Multi-Language Support</strong>: JavaScript, TypeScript, Python, Java, Go (extensible)</li>
+  <li><strong>Flexible Providers</strong>: OpenAI API or local ONNX models for embeddings</li>
+  <li><strong>Smart Clustering</strong>: Groups related duplicates using Union-Find algorithm</li>
+  <li><strong>Multiple Output Formats</strong>: Console, JSON, HTML reports</li>
+  <li><strong>Configurable Thresholds</strong>: Adjustable similarity detection (0-100%)</li>
+  <li><strong>Monorepo Architecture</strong>: Modular, scalable design with TypeScript</li>
+  <li><strong>VS Code Extension</strong>: Inline duplicate detection with CodeLens, diagnostics, and secure API key storage</li>
+</ol>
+<p>Steps Involved to Set Up:</p>
+<ol>
+  <li class="p1">Clone the repository: <code>git clone https://github.com/RohitNNaik/ai-dup-code-agent.git</code></li>
+  <li>Install dependencies: <code>pnpm install</code></li>
+  <li>Build all packages: <code>pnpm build</code></li>
+  <li>Create a <code>.env</code> file with your OpenAI API key (or use the local provider)</li>
+  <li>Run a scan: <code>pnpm scan -- --path ./my-project</code></li>
+  <li>Review the duplicate report (console, JSON, or HTML output)</li>
+</ol>
+<h1>Architecture</h1>
+<p class="p1">The project follows a <strong>monorepo architecture</strong> with clear separation between reusable core packages and end-user applications:</p>
+<ac:structured-macro ac:macro-id="arch-diagram-01" ac:name="code" ac:schema-version="1">
+  <ac:parameter ac:name="language">none</ac:parameter>
+  <ac:plain-text-body><![CDATA[ai-dup-code-agent/
+├── apps/
+│   ├── cli/              # CLI entry point & commands
+│   ├── web/              # React dashboard (future)
+│   └── vscode-extension/ # VS Code extension
+├── packages/
+│   ├── parser/           # AST parsing & function extraction
+│   ├── embeddings/       # Embedding generation (OpenAI/local)
+│   ├── similarity/       # Cosine similarity & clustering
+│   ├── scanner/          # Pipeline orchestration
+│   ├── reporter/         # Multi-format output generation
+│   └── types/            # Shared TypeScript interfaces
+└── infra/                # Docker, CI, configuration]]></ac:plain-text-body>
+</ac:structured-macro>
+<h2>Technology Stack</h2>
+<table class="wrapped">
+  <colgroup>
+    <col/>
+    <col/>
+    <col/>
+  </colgroup>
+  <tbody>
+    <tr>
+      <th scope="col">Technology</th>
+      <th scope="col">Version</th>
+      <th scope="col">Purpose</th>
+    </tr>
+    <tr>
+      <td>TypeScript</td>
+      <td>5.3+</td>
+      <td>Primary language (strict mode)</td>
+    </tr>
+    <tr>
+      <td>Node.js</td>
+      <td>18+</td>
+      <td>Runtime</td>
+    </tr>
+    <tr>
+      <td>pnpm</td>
+      <td>9.0+</td>
+      <td>Package management &amp; workspaces</td>
+    </tr>
+    <tr>
+      <td>Turbo</td>
+      <td>2.0</td>
+      <td>Monorepo build orchestration &amp; caching</td>
+    </tr>
+    <tr>
+      <td>OpenAI SDK</td>
+      <td>4.47+</td>
+      <td>AI embedding generation (text-embedding-3-small)</td>
+    </tr>
+    <tr>
+      <td>@babel/parser</td>
+      <td>7.24</td>
+      <td>JavaScript/TypeScript AST parsing</td>
+    </tr>
+    <tr>
+      <td>Commander</td>
+      <td>12.0</td>
+      <td>CLI argument parsing</td>
+    </tr>
+    <tr>
+      <td>Chalk</td>
+      <td>5.3</td>
+      <td>Terminal color output</td>
+    </tr>
+    <tr>
+      <td>Ora</td>
+      <td>8.0</td>
+      <td>CLI progress indicators (spinners)</td>
+    </tr>
+    <tr>
+      <td>Glob</td>
+      <td>10.4</td>
+      <td>File pattern matching</td>
+    </tr>
+    <tr>
+      <td>React</td>
+      <td>18.3+</td>
+      <td>Web dashboard UI (future)</td>
+    </tr>
+    <tr>
+      <td>Vite</td>
+      <td>5.2</td>
+      <td>Frontend build tool</td>
+    </tr>
+  </tbody>
+</table>
+<h1>5-Stage Scan Pipeline</h1>
+<p>The core scanner (<code>packages/scanner/src/pipeline.ts</code>) processes files through 5 sequential stages:</p>
+<h3>1. Chunking Stage</h3>
+<ul>
+  <li>Recursively walks the repository using configurable glob patterns</li>
+  <li>Filters files by extensions (<code>.ts</code>, <code>.tsx</code>, <code>.js</code>, <code>.jsx</code>, <code>.py</code>, etc.)</li>
+  <li>Excludes directories like <code>node_modules</code>, <code>dist</code>, <code>build</code></li>
+  <li>Uses AST parsing (Babel) to extract individual functions, methods, and classes</li>
+  <li>Creates <code>CodeChunk</code> objects with metadata (file path, line numbers, function names)</li>
+</ul>
+<h3>2. Embedding Stage</h3>
+<ul>
+  <li>Converts each code chunk into high-dimensional vector embeddings</li>
+  <li><strong>OpenAI Provider</strong>: Uses <code>text-embedding-3-small</code> model (1536 dimensions)</li>
+  <li><strong>Local Provider</strong>: Uses FNV-1a hash trick with token n-gram feature hashing (256 dimensions, fully offline)</li>
+  <li>Processes in batches of 100 to respect API rate limits</li>
+</ul>
+<h3>3. Similarity Comparison</h3>
+<ul>
+  <li>Computes pairwise cosine similarity between all chunk embeddings</li>
+  <li>Default similarity threshold: <strong>0.90</strong> (configurable 0-1)</li>
+  <li>Time complexity: O(n&#178;) - optimised for repos up to ~10k chunks</li>
+</ul>
+<h3>4. Clustering Stage</h3>
+<ul>
+  <li>Groups duplicate pairs using <strong>Union-Find (Disjoint Set Union)</strong> algorithm with path compression</li>
+  <li>Handles transitive relationships: if A&#8776;B and B&#8776;C, then {A,B,C} form one cluster</li>
+  <li>Calculates average similarity score per cluster</li>
+</ul>
+<h3>5. Reporting Stage</h3>
+<ul>
+  <li>Generates formatted output: <strong>Console</strong> (colour-coded), <strong>JSON</strong> (machine-readable), <strong>HTML</strong> (interactive)</li>
+  <li>Shows clusters ranked by similarity</li>
+</ul>
+<p class="p1">Pipeline code reference:</p>
+<ac:structured-macro ac:macro-id="pipeline-code-01" ac:name="code" ac:schema-version="1">
+  <ac:parameter ac:name="language">ts</ac:parameter>
+  <ac:plain-text-body><![CDATA[export function buildPipeline(options: ScanOptions) {
+  return {
+    async run(): Promise<ScanResult> {
+      const startedAt = new Date();
+
+      // Stage 1: Chunk — walk repo, parse files, extract function-level chunks
+      const { chunks, totalFiles } = await collectChunks(options);
+
+      // Stage 2: Embed — generate vector embeddings for each chunk
+      const embedded = await embedChunks(chunks, options.embeddingProvider);
+
+      // Stage 3: Compare — compute pairwise cosine similarity
+      const pairs = findDuplicatePairs(embedded, options.threshold);
+
+      // Stage 4: Cluster — group duplicate pairs via Union-Find
+      const clusters = clusterPairs(pairs);
+
+      // Stage 5: Assemble — build ScanResult
+      return {
+        scannedAt: startedAt.toISOString(),
+        repoPath: options.repoPath,
+        totalChunks: chunks.length,
+        totalFiles,
+        threshold: options.threshold,
+        clusters,
+        pairs,
+      };
+    },
+  };
+}]]></ac:plain-text-body>
+</ac:structured-macro>
+<p>
+  <br/>
+</p>
+<h1>Multi-Signal Similarity Engine</h1>
+<p>The engine (<code>packages/similarity/src/multiSignal.ts</code>) combines <strong>5 independent signals</strong> to compute a composite similarity score:</p>
+<table class="wrapped">
+  <colgroup>
+    <col/>
+    <col/>
+    <col/>
+    <col/>
+  </colgroup>
+  <tbody>
+    <tr>
+      <th scope="col">Signal</th>
+      <th scope="col">Weight</th>
+      <th scope="col">Method</th>
+      <th scope="col">What It Captures</th>
+    </tr>
+    <tr>
+      <td><strong>Semantic Embedding</strong></td>
+      <td>30%</td>
+      <td>Cosine similarity of OpenAI vectors</td>
+      <td>Functional meaning &amp; intent</td>
+    </tr>
+    <tr>
+      <td><strong>Token Jaccard</strong></td>
+      <td>25%</td>
+      <td>Jaccard overlap of token sets</td>
+      <td>Text-level code similarity</td>
+    </tr>
+    <tr>
+      <td><strong>Identifier Jaccard</strong></td>
+      <td>20%</td>
+      <td>Jaccard overlap of variable/function names</td>
+      <td>Naming patterns &amp; structure</td>
+    </tr>
+    <tr>
+      <td><strong>Structure Jaccard</strong></td>
+      <td>15%</td>
+      <td>Jaccard overlap of AST node types</td>
+      <td>Control-flow patterns</td>
+    </tr>
+    <tr>
+      <td><strong>Logic Profile</strong></td>
+      <td>10%</td>
+      <td>Control-flow construct count comparison</td>
+      <td>Algorithmic complexity match</td>
+    </tr>
+  </tbody>
+</table>
+<p><strong>Composite Score Formula:</strong></p>
+<ac:structured-macro ac:macro-id="formula-code-01" ac:name="code" ac:schema-version="1">
+  <ac:parameter ac:name="language">none</ac:parameter>
+  <ac:plain-text-body><![CDATA[score = (0.30 × embedding) + (0.25 × tokens) + (0.20 × identifiers)
+      + (0.15 × structure) + (0.10 × logic)]]></ac:plain-text-body>
+</ac:structured-macro>
+<p>Default threshold: <strong>0.72</strong> on composite score &#8212; pairs scoring above this are flagged as duplicates.</p>
+<p>
+  <br/>
+</p>
+<h1>Embedding Providers</h1>
+<table class="wrapped">
+  <colgroup>
+    <col/>
+    <col/>
+    <col/>
+    <col/>
+  </colgroup>
+  <tbody>
+    <tr>
+      <th scope="col">Provider</th>
+      <th scope="col">Dimensions</th>
+      <th scope="col">Requires</th>
+      <th scope="col">Best For</th>
+    </tr>
+    <tr>
+      <td><code>openai</code></td>
+      <td>1536-dim</td>
+      <td>OPENAI_API_KEY</td>
+      <td>High accuracy semantic matching</td>
+    </tr>
+    <tr>
+      <td><code>local</code></td>
+      <td>256-dim</td>
+      <td>Nothing (fully offline)</td>
+      <td>CI pipelines, air-gapped envs</td>
+    </tr>
+  </tbody>
+</table>
+<p><strong>OpenAI Provider</strong> (<code>packages/embeddings/src/providers/openai.ts</code>):</p>
+<ac:structured-macro ac:macro-id="openai-code-01" ac:name="code" ac:schema-version="1">
+  <ac:parameter ac:name="language">ts</ac:parameter>
+  <ac:plain-text-body><![CDATA[import OpenAI from 'openai';
+
+const MODEL = 'text-embedding-3-small';
+
+let client: OpenAI | null = null;
+
+function getClient(): OpenAI {
+  if (!client) {
+    client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+  }
+  return client;
+}
+
+export async function openAIEmbed(texts: string[]): Promise<number[][]> {
+  if (texts.length === 0) return [];
+
+  const response = await getClient().embeddings.create({
+    model: MODEL,
+    input: texts,
+    encoding_format: 'float',
+  });
+
+  return response.data
+    .sort((a, b) => a.index - b.index)
+    .map((item) => item.embedding);
+}]]></ac:plain-text-body>
+</ac:structured-macro>
+<p>
+  <br/>
+</p>
+<p><strong>Local Provider</strong> (<code>packages/embeddings/src/providers/local.ts</code>):</p>
+<ac:structured-macro ac:macro-id="local-code-01" ac:name="code" ac:schema-version="1">
+  <ac:parameter ac:name="language">ts</ac:parameter>
+  <ac:plain-text-body><![CDATA[// 256-dimensional L2-normalised vectors from code text using:
+//   - FNV-1a hash trick (same as scikit-learn HashingVectorizer)
+//   - Unigram + bigram token TF weighting
+//   - Code-aware tokenization (strips comments, normalises literals)
+// Fully offline — no model downloads, no external dependencies.
+
+export async function localEmbed(texts: string[]): Promise<number[][]> {
+  return texts.map(embedOne);
+}]]></ac:plain-text-body>
+</ac:structured-macro>
+<p>
+  <br/>
+</p>
+<h1>Package Details</h1>
+<table class="wrapped">
+  <colgroup>
+    <col/>
+    <col/>
+    <col/>
+  </colgroup>
+  <tbody>
+    <tr>
+      <th scope="col">Package</th>
+      <th scope="col">Description</th>
+      <th scope="col">Key Dependencies</th>
+    </tr>
+    <tr>
+      <td><code>@ai-dup-code-agent/cli</code></td>
+      <td>Command-line interface and entry point</td>
+      <td><code>commander</code>, <code>chalk</code>, <code>ora</code></td>
+    </tr>
+    <tr>
+      <td><code>@ai-dup-code-agent/parser</code></td>
+      <td>AST parsing and function extraction</td>
+      <td><code>@babel/parser</code>, <code>@babel/traverse</code></td>
+    </tr>
+    <tr>
+      <td><code>@ai-dup-code-agent/embeddings</code></td>
+      <td>Vector embedding generation</td>
+      <td><code>openai@^4.47.0</code></td>
+    </tr>
+    <tr>
+      <td><code>@ai-dup-code-agent/similarity</code></td>
+      <td>Cosine similarity and clustering algorithms</td>
+      <td>Pure TypeScript</td>
+    </tr>
+    <tr>
+      <td><code>@ai-dup-code-agent/scanner</code></td>
+      <td>Pipeline orchestration and workflow</td>
+      <td><code>glob</code></td>
+    </tr>
+    <tr>
+      <td><code>@ai-dup-code-agent/reporter</code></td>
+      <td>Multi-format output (console, JSON, HTML)</td>
+      <td><code>chalk</code></td>
+    </tr>
+    <tr>
+      <td><code>@ai-dup-code-agent/types</code></td>
+      <td>Shared TypeScript interfaces and types</td>
+      <td>Type definitions only</td>
+    </tr>
+  </tbody>
+</table>
+<p>
+  <br/>
+</p>
+<h1>Applications</h1>
+<h2>1. CLI (<code>apps/cli</code>)</h2>
+<p>Command-line tool for on-demand scanning.</p>
+<ac:structured-macro ac:macro-id="cli-code-01" ac:name="code" ac:schema-version="1">
+  <ac:parameter ac:name="language">bash</ac:parameter>
+  <ac:plain-text-body><![CDATA[# Basic scan with default settings
+pnpm scan -- --path ./my-project
+
+# Custom threshold and output format
+pnpm scan -- --path ./src --threshold 0.85 --format json --output results.json
+
+# Use local embeddings (no API key needed)
+pnpm scan -- --path ./code --provider local --threshold 0.90
+
+# Scan specific file types
+pnpm scan -- --path ./src --extensions .ts,.tsx --exclude dist,node_modules
+
+# Generate HTML report
+pnpm scan -- --path ./project --format html --output duplicate-report.html]]></ac:plain-text-body>
+</ac:structured-macro>
+<h2>2. VS Code Extension (<code>apps/vscode-extension</code>)</h2>
+<p>Inline duplicate detection inside the editor with the following commands:</p>
+<table class="wrapped">
+  <colgroup>
+    <col/>
+    <col/>
+  </colgroup>
+  <tbody>
+    <tr>
+      <th scope="col">Command</th>
+      <th scope="col">Description</th>
+    </tr>
+    <tr>
+      <td><code>aiDupCode.scan</code></td>
+      <td>Manually trigger a duplicate scan</td>
+    </tr>
+    <tr>
+      <td><code>aiDupCode.clear</code></td>
+      <td>Clear cached scan results and diagnostics</td>
+    </tr>
+    <tr>
+      <td><code>aiDupCode.setApiKey</code></td>
+      <td>Securely store OpenAI API key in system keychain</td>
+    </tr>
+    <tr>
+      <td><code>aiDupCode.showLog</code></td>
+      <td>Open the extension output log channel</td>
+    </tr>
+    <tr>
+      <td><code>aiDupCode.showDuplicates</code></td>
+      <td>Show all duplicates of a function via context menu</td>
+    </tr>
+  </tbody>
+</table>
+<p>VS Code Extension features:</p>
+<ul>
+  <li>Diagnostics in Problems panel (warnings for each duplicate pair)</li>
+  <li>CodeLens indicators above duplicate function declarations</li>
+  <li>Secure API key storage via VS Code SecretStorage (system keychain)</li>
+  <li>Session-level result caching (persists across reloads via globalState)</li>
+  <li>Auto-scan on file save with debounce</li>
+  <li>Cancellable scans with progress indicator</li>
+</ul>
+<h2>3. Web Dashboard (<code>apps/web</code>)</h2>
+<p>React-based visual interface &#8212; <strong>work in progress</strong>.</p>
+<p>
+  <br/>
+</p>
+<h1>Configuration Options</h1>
+<h2>CLI Options</h2>
+<table class="wrapped">
+  <colgroup>
+    <col/>
+    <col/>
+    <col/>
+    <col/>
+  </colgroup>
+  <tbody>
+    <tr>
+      <th scope="col">Option</th>
+      <th scope="col">Description</th>
+      <th scope="col">Default</th>
+      <th scope="col">Example</th>
+    </tr>
+    <tr>
+      <td><code>--path &lt;path&gt;</code></td>
+      <td>Repository path to scan</td>
+      <td><code>process.cwd()</code></td>
+      <td><code>--path ./src</code></td>
+    </tr>
+    <tr>
+      <td><code>--threshold &lt;number&gt;</code></td>
+      <td>Similarity threshold (0-1)</td>
+      <td><code>0.90</code></td>
+      <td><code>--threshold 0.85</code></td>
+    </tr>
+    <tr>
+      <td><code>--format &lt;format&gt;</code></td>
+      <td>Output format</td>
+      <td><code>console</code></td>
+      <td><code>--format json</code></td>
+    </tr>
+    <tr>
+      <td><code>--output &lt;path&gt;</code></td>
+      <td>Output file path</td>
+      <td><code>stdout</code></td>
+      <td><code>--output report.html</code></td>
+    </tr>
+    <tr>
+      <td><code>--extensions &lt;list&gt;</code></td>
+      <td>File extensions to scan</td>
+      <td><code>.ts,.tsx,.js,.jsx</code></td>
+      <td><code>--extensions .py,.java</code></td>
+    </tr>
+    <tr>
+      <td><code>--exclude &lt;dirs&gt;</code></td>
+      <td>Directories to exclude</td>
+      <td><code>node_modules,dist,build</code></td>
+      <td><code>--exclude tests,docs</code></td>
+    </tr>
+    <tr>
+      <td><code>--provider &lt;provider&gt;</code></td>
+      <td>Embedding provider</td>
+      <td><code>openai</code></td>
+      <td><code>--provider local</code></td>
+    </tr>
+  </tbody>
+</table>
+<h2>Environment Variables</h2>
+<ac:structured-macro ac:macro-id="env-code-01" ac:name="code" ac:schema-version="1">
+  <ac:parameter ac:name="language">bash</ac:parameter>
+  <ac:plain-text-body><![CDATA[# Required for OpenAI provider
+OPENAI_API_KEY=sk-proj-your-api-key-here
+
+# Embedding provider: 'openai' | 'local'
+EMBEDDING_PROVIDER=openai
+
+# Default output format: console | json | html
+REPORTER_FORMAT=console
+
+# File extensions to scan (comma-separated)
+INCLUDE_EXTENSIONS=.ts,.tsx,.js,.jsx,.py
+
+# Directories to exclude (comma-separated)
+EXCLUDE_DIRS=node_modules,dist,build,.git
+
+# Maximum file size to process (KB)
+MAX_FILE_SIZE_KB=500]]></ac:plain-text-body>
+</ac:structured-macro>
+<p>
+  <br/>
+</p>
+<h1>What It Detects</h1>
+<p>The agent can detect the following types of code duplication:</p>
+<ul class="">
+  <li style="list-style-type: disc;">
+    <strong><em>Copy-Paste Code</em></strong>: Functions copied with minor variable name changes</li>
+  <li style="list-style-type: disc;">
+    <strong><em>Template Patterns</em></strong>: Similar code generated from templates or scaffolding</li>
+  <li style="list-style-type: disc;">
+    <strong><em>Algorithm Variations</em></strong>: Same logic implemented with different approaches</li>
+  <li style="list-style-type: disc;">
+    <strong><em>Refactored Code</em></strong>: Code that was moved/renamed but maintains same functionality</li>
+  <li style="list-style-type: disc;">
+    <strong><em>Library Patterns</em></strong>: Repeated implementation of similar utility functions</li>
+</ul>
+<p><strong>Example Detection:</strong></p>
+<ac:structured-macro ac:macro-id="detect-code-01" ac:name="code" ac:schema-version="1">
+  <ac:parameter ac:name="language">ts</ac:parameter>
+  <ac:plain-text-body><![CDATA[// These functions would be detected as duplicates (90%+ similarity):
+
+// File A: utils/formatters.ts
+function formatUserName(firstName: string, lastName: string): string {
+  if (!firstName || !lastName) return 'Anonymous';
+  return `${firstName} ${lastName}`.trim();
+}
+
+// File B: helpers/display.ts
+function createDisplayName(first: string, last: string): string {
+  if (!first || !last) return 'Unknown User';
+  return `${first} ${last}`.trim();
+}]]></ac:plain-text-body>
+</ac:structured-macro>
+<p>
+  <br/>
+</p>
+<h1>Key TypeScript Interfaces</h1>
+<p>Shared types (<code>packages/types/src/index.ts</code>):</p>
+<ac:structured-macro ac:macro-id="types-code-01" ac:name="code" ac:schema-version="1">
+  <ac:parameter ac:name="language">ts</ac:parameter>
+  <ac:plain-text-body><![CDATA[/** Options passed to the top-level scan command */
+export interface ScanOptions {
+  repoPath: string;              // Target directory
+  threshold: number;             // 0-1 similarity cutoff
+  extensions: string[];          // e.g. ['.ts', '.tsx']
+  excludeDirs: string[];         // e.g. ['node_modules']
+  embeddingProvider: 'openai' | 'local';
+}
+
+/** A single parseable unit extracted from source code */
+export interface CodeChunk {
+  id: string;                    // Unique identifier
+  filePath: string;
+  name: string;                  // Function/method name
+  code: string;                  // Raw source code
+  startLine: number;
+  endLine: number;
+  language: string;
+  astNodeTypes?: string[];       // e.g. ['IfStatement', 'ReturnStatement']
+  identifiers?: string[];        // Variable/function names
+  logicProfile?: LogicProfile;   // Control-flow counts
+}
+
+/** Final output from a complete scan */
+export interface ScanResult {
+  scannedAt: string;             // ISO timestamp
+  repoPath: string;
+  totalChunks: number;           // Functions analysed
+  totalFiles: number;
+  threshold: number;
+  clusters: DuplicateCluster[];  // Grouped duplicate sets
+  pairs: DuplicatePair[];        // Flattened duplicate pairs
+}
+
+/** A group of mutually similar code chunks */
+export interface DuplicateCluster {
+  id: number;
+  chunks: CodeChunk[];           // Member functions
+  avgSimilarity: number;         // 0-1 score
+}]]></ac:plain-text-body>
+</ac:structured-macro>
+<p>
+  <br/>
+</p>
+<h1 class="pw-post-title">Best Practices</h1>
+<p class="p1">The main concerns developers have with duplicate code detection tools is the overhead and noise of false positives. To solve this we can apply the following best practices based on project characteristics.</p>
+<p class="p1">
+  <br/>Types of duplicate code:</p>
+<ul class="">
+  <li style="list-style-type: disc;">
+    <strong><em>Type 1 — Exact Clones</em></strong>: Identical code fragments (copy-paste). Easy to detect, should always be refactored into shared functions or modules.</li>
+  <li style="list-style-type: disc;">
+    <strong><em>Type 2 — Renamed Clones</em></strong>: Structurally identical code with renamed variables, parameters, or types. AI embeddings excel at catching these.</li>
+  <li style="list-style-type: disc;">
+    <strong><em>Type 3 — Near-Miss Clones</em></strong>: Similar code with small modifications (added/removed statements, reordered logic). The multi-signal engine handles these well.</li>
+  <li style="list-style-type: disc;">
+    <strong><em>Type 4 — Semantic Clones</em></strong>: Functionally equivalent code with completely different implementations. These are the hardest to detect and benefit most from embedding-based analysis.</li>
+</ul>
+<p>
+  <br/>
+</p>
+<h2>Coding with Duplicate Detection in Mind</h2>
+<p>Avoid writing duplicate utility functions across multiple files:</p>
+<ac:structured-macro ac:macro-id="bp-code-01" ac:name="code" ac:schema-version="1">
+  <ac:parameter ac:name="language">ts</ac:parameter>
+  <ac:plain-text-body><![CDATA[// BAD: Utility function duplicated in multiple files
+// File A: src/pages/dashboard.ts
+function formatDate(date: Date): string {
+  return date.toISOString().split('T')[0];
+}
+
+// File B: src/pages/reports.ts
+function formatDateString(d: Date): string {
+  return d.toISOString().split('T')[0];
+}]]></ac:plain-text-body>
+</ac:structured-macro>
+<p>
+  <strong><br/></strong>
+</p>
+<p><span>Instead, extract shared logic into a centralised utility module:</span></p>
+<ac:structured-macro ac:macro-id="bp-code-02" ac:name="code" ac:schema-version="1">
+  <ac:parameter ac:name="language">ts</ac:parameter>
+  <ac:plain-text-body><![CDATA[// GOOD: Single source of truth
+// File: src/utils/dateUtils.ts
+export function formatDate(date: Date): string {
+  return date.toISOString().split('T')[0];
+}
+
+// Usage in any file:
+import { formatDate } from '../utils/dateUtils';]]></ac:plain-text-body>
+</ac:structured-macro>
+<p>
+  <br/>
+</p>
+<p>Use the factory pattern to reduce branching when multiple implementations exist:</p>
+<ac:structured-macro ac:macro-id="bp-code-03" ac:name="code" ac:schema-version="1">
+  <ac:parameter ac:name="language">ts</ac:parameter>
+  <ac:plain-text-body><![CDATA[// Factory pattern — encapsulate variant selection
+import { openAIEmbed } from './providers/openai';
+import { localEmbed } from './providers/local';
+
+export async function embedChunks(
+  chunks: CodeChunk[],
+  provider: EmbeddingProvider
+): Promise<EmbeddedChunk[]> {
+  const embedFn = provider === 'openai' ? openAIEmbed : localEmbed;
+  const texts = chunks.map(c => c.code);
+  const vectors = await embedFn(texts);
+  return chunks.map((chunk, i) => ({ ...chunk, embedding: vectors[i] }));
+}]]></ac:plain-text-body>
+</ac:structured-macro>
+<p>
+  <br/>
+</p>
+<p style="text-align: left;">There are several cases where duplicates may be acceptable and don't need refactoring:</p>
+<p style="text-align: left;">1. Test Code</p>
+<ul class="ul1" style="text-align: left;">
+  <li class="li2"><strong>Test Fixtures</strong>: Similar setup/teardown code across test files is often intentional for test isolation and readability.</li>
+  <li class="li2"><strong>Test Assertions</strong>: Repeated assertion patterns are expected &#8212; each test should be independent and self-contained.</li>
+</ul>
+<p style="text-align: left;">2. Generated Code</p>
+<ul class="ul1" style="text-align: left;">
+  <li class="li2"><strong>Scaffolded Files</strong>: Auto-generated boilerplate (e.g., from CLIs or templates) is expected to be similar.</li>
+  <li class="li2"><strong>Type Definitions</strong>: Repeated interface patterns from API schema generation don't need manual deduplication.</li>
+</ul>
+<p style="text-align: left;">3. Framework Conventions</p>
+<ul class="ul1" style="text-align: left;">
+  <li class="li2"><strong>Route Handlers</strong>: Express/Fastify route handlers often follow similar patterns by design.</li>
+  <li class="li2"><strong>React Components</strong>: Similarly structured components with different data may look like duplicates but serve distinct purposes.</li>
+</ul>
+<p style="text-align: left;">4. Configuration Files</p>
+<ul class="ul1" style="text-align: left;">
+  <li class="li1"><strong>Package Configs</strong>: Each package in a monorepo will have similar <code>package.json</code> and <code>tsconfig.json</code> files.</li>
+</ul>
+<p style="text-align: left;">5. Cross-Platform Implementations</p>
+<ul class="ul1" style="text-align: left;">
+  <li class="li2"><strong>Platform-Specific Code</strong>: Similar logic for web/mobile/server may need to remain separate for platform constraints.</li>
+</ul>
+<p>
+  <br/>
+</p>
+<h2>Integrating into CI/CD</h2>
+<p>Use the JSON output format with a threshold check in your pipeline to enforce code quality gates:</p>
+<ac:structured-macro ac:macro-id="cicd-code-01" ac:name="code" ac:schema-version="1">
+  <ac:parameter ac:name="language">bash</ac:parameter>
+  <ac:plain-text-body><![CDATA[# In your CI pipeline
+pnpm scan -- --path . --format json --output ./reports/report.json
+
+# Parse the report and fail if too many duplicates
+DUPLICATES=$(cat reports/report.json | jq '.clusters | length')
+if [ "$DUPLICATES" -gt 10 ]; then
+  echo "ERROR: Found $DUPLICATES duplicate groups. Please refactor."
+  exit 1
+fi]]></ac:plain-text-body>
+</ac:structured-macro>
+<p>
+  <br/>
+</p>
+<h1>CI/CD &amp; Deployment</h1>
+<h2>GitHub Actions</h2>
+<p>CI workflow (<code>infra/ci/github-actions.yml</code>):</p>
+<table class="wrapped">
+  <colgroup>
+    <col/>
+    <col/>
+    <col/>
+  </colgroup>
+  <tbody>
+    <tr>
+      <th scope="col">Job</th>
+      <th scope="col">Trigger</th>
+      <th scope="col">Steps</th>
+    </tr>
+    <tr>
+      <td><code>build-and-test</code></td>
+      <td>Push to main/develop, PR &#8594; main</td>
+      <td>Checkout &#8594; Node 20 + pnpm 9 &#8594; Cache &#8594; Install &#8594; Build &#8594; Lint &#8594; Test</td>
+    </tr>
+    <tr>
+      <td><code>scan</code></td>
+      <td>Push to main only</td>
+      <td>Build &#8594; Run <code>dupcode scan --format json</code> &#8594; Upload report artifact</td>
+    </tr>
+  </tbody>
+</table>
+<h2>Docker</h2>
+<p>Multi-stage Dockerfile (<code>infra/docker/Dockerfile</code>):</p>
+<table class="wrapped">
+  <colgroup>
+    <col/>
+    <col/>
+    <col/>
+  </colgroup>
+  <tbody>
+    <tr>
+      <th scope="col">Stage</th>
+      <th scope="col">Base Image</th>
+      <th scope="col">Purpose</th>
+    </tr>
+    <tr>
+      <td><code>deps</code></td>
+      <td>node:20-alpine</td>
+      <td>Install dependencies</td>
+    </tr>
+    <tr>
+      <td><code>builder</code></td>
+      <td>node:20-alpine</td>
+      <td>Build all packages</td>
+    </tr>
+    <tr>
+      <td><code>runner</code></td>
+      <td>node:20-alpine</td>
+      <td>Lean production runtime</td>
+    </tr>
+  </tbody>
+</table>
+<ac:structured-macro ac:macro-id="docker-code-01" ac:name="code" ac:schema-version="1">
+  <ac:parameter ac:name="language">bash</ac:parameter>
+  <ac:plain-text-body><![CDATA[# Build the image
+docker build -f infra/docker/Dockerfile -t dupcode .
+
+# Run via Docker Compose
+docker-compose -f infra/docker/docker-compose.yml up
+# Output written to ./reports/report.json]]></ac:plain-text-body>
+</ac:structured-macro>
+<p>
+  <br/>
+</p>
+<h1>Performance &amp; Scaling</h1>
+<p>Performance benchmarks for different codebase sizes:</p>
+<table class="wrapped">
+  <colgroup>
+    <col/>
+    <col/>
+    <col/>
+    <col/>
+  </colgroup>
+  <tbody>
+    <tr>
+      <th scope="col">Codebase Size</th>
+      <th scope="col">Functions</th>
+      <th scope="col">Provider</th>
+      <th scope="col">Scan Time</th>
+    </tr>
+    <tr>
+      <td>Small</td>
+      <td>&lt;1k</td>
+      <td>OpenAI</td>
+      <td>~30 seconds</td>
+    </tr>
+    <tr>
+      <td>Medium</td>
+      <td>1k-5k</td>
+      <td>OpenAI</td>
+      <td>2-5 minutes</td>
+    </tr>
+    <tr>
+      <td>Large</td>
+      <td>5k-10k</td>
+      <td>OpenAI</td>
+      <td>10-15 minutes</td>
+    </tr>
+    <tr>
+      <td>Any</td>
+      <td>Any</td>
+      <td>Local (offline)</td>
+      <td>~10x faster</td>
+    </tr>
+  </tbody>
+</table>
+<p>
+  <br/>
+</p>
+<h4>Performance Considerations</h4>
+<ul>
+  <li><strong>Memory Usage</strong>: ~100MB + (embedding_count &#215; 1536 &#215; 4 bytes) for OpenAI vectors</li>
+  <li><strong>API Costs</strong>: ~$0.10 per 10,000 functions using <code>text-embedding-3-small</code></li>
+  <li><strong>Rate Limiting</strong>: Built-in batching of 100 chunks per API call to respect OpenAI limits</li>
+  <li><strong>Pairwise Comparison</strong>: O(n&#178;) complexity &#8212; optimised for up to ~10k chunks per scan</li>
+</ul>
+<p>Best practices to optimise performance:</p>
+<ul>
+  <li>Use <code>--exclude</code> to skip test files, generated code, and vendor directories</li>
+  <li>Set a higher threshold (0.90+) for stricter detection and fewer pairs to cluster</li>
+  <li>Use the <code>local</code> provider for CI pipelines where speed matters more than precision</li>
+  <li>Scan only changed files in PR workflows by specifying targeted paths</li>
+  <li>Regularly refactor duplicates to keep the cluster count low over time</li>
+</ul>
+<p>
+  <br/>
+</p>
+<p class="p1">Limitation:</p>
+<ol>
+  <li class="p1"><strong>Supported languages</strong>: Currently optimised for JavaScript and TypeScript via Babel AST. Python, Java, and Go support is extensible but not yet at feature parity.</li>
+  <li><strong>Pairwise complexity</strong>: The O(n&#178;) comparison stage means very large codebases (&gt;10k functions) can be slow. Consider scanning subdirectories for very large repos.</li>
+  <li><strong>OpenAI API rate limit</strong>: The OpenAI embeddings API has rate limits. The tool batches requests (100/batch) but extremely large repos may hit limits.</li>
+  <li><strong>AST limitations</strong>: The parser extracts functions, methods, and classes. It does not extract top-level imperative code or inline scripts.</li>
+  <li><strong>No persistent storage</strong>: Results are not persisted between CLI runs. Use JSON output and store reports externally for tracking trends over time.</li>
+</ol>
+<p>
+  <br/>
+</p>
+<h1>Using the Multi-Signal Score in Code</h1>
+<ol>
+  <li>
+    <p>Compute the composite score for two code chunks:</p>
+    <ac:structured-macro ac:macro-id="usage-code-01" ac:name="code" ac:schema-version="1">
+      <ac:parameter ac:name="language">ts</ac:parameter>
+      <ac:plain-text-body><![CDATA[import { computeCompositeScore } from '@ai-dup-code-agent/similarity/multiSignal';
+
+const { score, breakdown } = computeCompositeScore(
+  embeddingSimilarity,  // cosine similarity from embeddings
+  chunkA,               // CodeChunk with AST metadata
+  chunkB                // CodeChunk with AST metadata
+);
+
+console.log(`Composite: ${(score * 100).toFixed(1)}%`);
+console.log(`Breakdown:
+  Embedding:   ${(breakdown.embedding * 100).toFixed(0)}%
+  Tokens:      ${(breakdown.tokens * 100).toFixed(0)}%
+  Identifiers: ${(breakdown.identifiers * 100).toFixed(0)}%
+  Structure:   ${(breakdown.structure * 100).toFixed(0)}%
+  Logic:       ${(breakdown.logic * 100).toFixed(0)}%`);]]></ac:plain-text-body>
+    </ac:structured-macro>
+  </li>
+  <li>
+    <p>Run a full scan programmatically:</p>
+    <ac:structured-macro ac:macro-id="usage-code-02" ac:name="code" ac:schema-version="1">
+      <ac:parameter ac:name="language">ts</ac:parameter>
+      <ac:plain-text-body><![CDATA[import { scanRepo } from '@ai-dup-code-agent/scanner';
+
+const result = await scanRepo({
+  repoPath: './src',
+  threshold: 0.72,
+  extensions: ['.ts', '.tsx', '.js', '.jsx'],
+  excludeDirs: ['node_modules', 'dist'],
+  embeddingProvider: 'openai',
+});
+
+console.log(`Found ${result.clusters.length} duplicate groups`);
+result.clusters.forEach((cluster) => {
+  console.log(`\nCluster ${cluster.id} (avg: ${(cluster.avgSimilarity * 100).toFixed(1)}%):`);
+  cluster.chunks.forEach((chunk) => {
+    console.log(`  - ${chunk.name} @ ${chunk.filePath}:${chunk.startLine}`);
+  });
+});]]></ac:plain-text-body>
+    </ac:structured-macro>
+  </li>
+  <li>
+    <p>Use the reporter to generate output:</p>
+    <ac:structured-macro ac:macro-id="usage-code-03" ac:name="code" ac:schema-version="1">
+      <ac:parameter ac:name="language">ts</ac:parameter>
+      <ac:plain-text-body><![CDATA[import { consoleReporter, jsonReporter, htmlReporter } from '@ai-dup-code-agent/reporter';
+
+// Console output (colored terminal)
+consoleReporter(result);
+
+// JSON file
+await jsonReporter(result, './reports/duplicates.json');
+
+// HTML report
+await htmlReporter(result, './reports/duplicates.html');]]></ac:plain-text-body>
+    </ac:structured-macro>
+  </li>
+</ol>
+<p>
+  <br/>
+</p>
+<h2>VS Code Extension Usage</h2>
+<p>The VS Code extension provides real-time duplicate detection as you code:</p>
+<ac:structured-macro ac:macro-id="vscode-code-01" ac:name="code" ac:schema-version="1">
+  <ac:parameter ac:name="language">ts</ac:parameter>
+  <ac:plain-text-body><![CDATA[// Extension activation (apps/vscode-extension/src/extension.ts)
+export function activate(context: vscode.ExtensionContext): void {
+  const scanner    = new ScannerManager(log);
+  const diagnostics = new DupCodeDiagnostics();
+  const lensProvider = new DupCodeLensProvider();
+
+  // Register CodeLens for TS/JS files
+  vscode.languages.registerCodeLensProvider(
+    [
+      { language: 'typescript' },
+      { language: 'javascript' },
+      { language: 'typescriptreact' },
+      { language: 'javascriptreact' },
+    ],
+    lensProvider
+  );
+
+  // Auto-scan on file save
+  vscode.workspace.onDidSaveTextDocument((doc) => {
+    if (isAutoScanEnabled() && getWatchedExtensions().includes(ext)) {
+      debouncedScan.call();
+    }
+  });
+}]]></ac:plain-text-body>
+</ac:structured-macro>
+<p>
+  <br/>
+</p>
+<h3 style="text-align: left;">Best Practices for Using the Agent<br/><br/></h3>
+<ul>
+  <li class="">
+    <p class=""><strong>Start with a high threshold</strong>: Use <code>0.90</code> to catch obvious duplicates first, then lower to <code>0.72</code> for broader detection.</p>
+  </li>
+  <li class="">
+    <p class=""><strong>Exclude test files initially</strong>: Test code often has intentional repetition. Use <code>--exclude tests,__tests__,spec</code>.</p>
+  </li>
+  <li class="">
+    <p class=""><strong>Use local provider for CI</strong>: The local embedding provider is 10x faster and requires no API key &#8212; ideal for CI pipelines.</p>
+  </li>
+  <li>
+    <strong>Track trends over time</strong>: Use JSON output in CI to track duplicate counts across sprints and set quality gates.</li>
+</ul>
+<h4 style="text-align: left;"><br/>1. When to Run Scans</h4>
+<p style="text-align: left;">
+  <strong>On PR/Merge Request</strong>: Run a scan in CI to catch new duplicates before they're merged.<br/>
+  <strong>On Demand</strong>: Use the CLI or VS Code extension for exploratory analysis during refactoring sprints.</p>
+<h4 style="text-align: left;">2. Where to Focus Refactoring</h4>
+<table class="wrapped">
+  <colgroup>
+    <col/>
+    <col/>
+    <col/>
+  </colgroup>
+  <tbody>
+    <tr>
+      <th scope="col">Priority</th>
+      <th scope="col">When to refactor</th>
+      <th scope="col">Example</th>
+    </tr>
+    <tr>
+      <td>High (98%+)</td>
+      <td>Exact or near-exact clones &#8212; always refactor</td>
+      <td>Copy-pasted utility functions</td>
+    </tr>
+    <tr>
+      <td>Medium (85-97%)</td>
+      <td>Similar logic that could be generalised</td>
+      <td>API handler patterns, validation logic</td>
+    </tr>
+    <tr>
+      <td>Low (72-84%)</td>
+      <td>Review case-by-case &#8212; may be intentional</td>
+      <td>Platform-specific implementations</td>
+    </tr>
+    <tr>
+      <td>Ignore (&lt;72%)</td>
+      <td>Below threshold &#8212; not flagged</td>
+      <td>Coincidentally similar code</td>
+    </tr>
+  </tbody>
+</table>
+<p style="text-align: left;">
+  <br/>
+</p>
+<p style="text-align: left;">
+  <br/>
+</p>
+<p style="text-align: left;">
+  References:<br/>
+  <a class="" href="https://github.com/RohitNNaik/ai-dup-code-agent">https://github.com/RohitNNaik/ai-dup-code-agent</a>
+</p>
+<p class="p1" style="text-align: left;">
+  <a href="https://docs.openai.com/api-reference/embeddings">https://docs.openai.com/api-reference/embeddings</a>
+</p>
+<p class="p1" style="text-align: left;">
+  <a href="https://babeljs.io/docs/babel-parser">https://babeljs.io/docs/babel-parser</a>
+</p>
+<p class="p1" style="text-align: left;">
+  <a href="https://turbo.build/repo/docs">https://turbo.build/repo/docs</a>
+</p>
+<p class="p1">
+  <br/>
+</p>
+<p class="p1">
+  <br/>
+  <br/>
+</p>

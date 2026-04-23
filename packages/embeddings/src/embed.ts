@@ -8,7 +8,7 @@ import { localEmbed } from './providers/local.js';
  */
 export async function embedChunks(
   chunks: CodeChunk[],
-  provider: EmbeddingProvider = 'openai'
+  provider: EmbeddingProvider = 'local'
 ): Promise<EmbeddedChunk[]> {
   if (chunks.length === 0) return [];
 

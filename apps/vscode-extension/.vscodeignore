@@ -1,0 +1,17 @@
+# Source files — only dist/ ships in the VSIX
+src/**
+esbuild.mjs
+tsconfig.json
+
+# Dependencies are bundled by esbuild — no node_modules in the VSIX
+node_modules/**
+
+# Monorepo files
+../../packages/**
+../../typings/**
+../../tsconfig*.json
+../../pnpm-workspace.yaml
+
+# Dev artifacts
+*.map
+.DS_Store

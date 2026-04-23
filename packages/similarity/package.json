@@ -17,6 +17,10 @@
     "./cluster": {
       "import": "./dist/cluster.js",
       "types": "./dist/cluster.d.ts"
+    },
+    "./multiSignal": {
+      "import": "./dist/multiSignal.js",
+      "types": "./dist/multiSignal.d.ts"
     }
   },
   "scripts": {

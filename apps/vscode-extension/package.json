@@ -1,0 +1,143 @@
+{
+  "name": "ai-dup-code-agent-vscode",
+  "displayName": "AI Duplicate Code Detector",
+  "description": "Detects duplicate and near-duplicate code using multi-signal AI analysis: semantic embeddings, token overlap, AST structure, identifier matching, and logic profile comparison.",
+  "version": "1.0.0",
+  "publisher": "ai-dup-code-agent",
+  "license": "MIT",
+  "keywords": ["duplicate", "code quality", "refactoring", "AI", "embeddings", "static analysis"],
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": ["Linters", "Other"],
+  "activationEvents": [
+    "onStartupFinished",
+    "onCommand:aiDupCode.scan",
+    "onCommand:aiDupCode.clear",
+    "onCommand:aiDupCode.setApiKey",
+    "onCommand:aiDupCode.showLog",
+    "workspaceContains:**/*.ts",
+    "workspaceContains:**/*.js",
+    "workspaceContains:**/*.tsx",
+    "workspaceContains:**/*.jsx"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "aiDupCode.scan",
+        "title": "Scan for Duplicate Code",
+        "category": "AI Dup Code",
+        "icon": "$(search)"
+      },
+      {
+        "command": "aiDupCode.clear",
+        "title": "Clear Duplicate Code Warnings",
+        "category": "AI Dup Code",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "aiDupCode.setApiKey",
+        "title": "Set OpenAI API Key (Secure Storage)",
+        "category": "AI Dup Code",
+        "icon": "$(key)"
+      },
+      {
+        "command": "aiDupCode.showLog",
+        "title": "Show Log",
+        "category": "AI Dup Code",
+        "icon": "$(output)"
+      },
+      {
+        "command": "aiDupCode.showDuplicates",
+        "title": "Show Duplicates of This Function",
+        "category": "AI Dup Code",
+        "icon": "$(go-to-file)"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        { "command": "aiDupCode.scan" },
+        { "command": "aiDupCode.clear" },
+        { "command": "aiDupCode.setApiKey" },
+        { "command": "aiDupCode.showLog" }
+      ],
+      "editor/title": [
+        {
+          "command": "aiDupCode.scan",
+          "group": "navigation",
+          "when": "resourceExtname =~ /\\.(ts|tsx|js|jsx)$/"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "AI Duplicate Code Detector",
+      "properties": {
+        "aiDupCode.threshold": {
+          "type": "number",
+          "default": 0.72,
+          "minimum": 0.5,
+          "maximum": 1.0,
+          "markdownDescription": "Composite similarity threshold (0–1). Combines embedding, token overlap, identifier overlap, AST structure, and logic profile signals.\n\n- `0.72` — catches structural near-duplicates (same logic, renamed variables)\n- `0.85+` — only near-identical copies\n\nLower values find more duplicates but may include false positives."
+        },
+        "aiDupCode.autoScan": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically scan for duplicates when a source file is saved."
+        },
+        "aiDupCode.scanDelay": {
+          "type": "number",
+          "default": 3000,
+          "minimum": 500,
+          "maximum": 30000,
+          "description": "Delay in milliseconds after a file save before auto-scan fires. Default: 3000ms (3 seconds)."
+        },
+        "aiDupCode.extensions": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [".ts", ".tsx", ".js", ".jsx"],
+          "description": "File extensions to include when scanning for duplicates."
+        },
+        "aiDupCode.excludeDirs": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": ["node_modules", "dist", "build", ".git", ".next", "coverage", "out"],
+          "description": "Directory names to exclude from scanning."
+        },
+        "aiDupCode.embeddingProvider": {
+          "type": "string",
+          "enum": ["local", "openai"],
+          "enumDescriptions": [
+            "Local hash-trick embedding (no API key required, offline, instant)",
+            "OpenAI text-embedding-3-small (requires API key — use 'Set API Key' command, faster on large repos)"
+          ],
+          "default": "local",
+          "description": "Which embedding backend to use for semantic similarity."
+        },
+        "aiDupCode.openaiApiKey": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "⚠ **Deprecated** — stores key as plaintext on disk. Use the **`AI Dup Code: Set OpenAI API Key`** command instead to store it securely in the system keychain.\n\nIf set here, the extension will still use it but will prompt you to migrate."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "build:prod": "node esbuild.mjs --production",
+    "typecheck": "tsc --noEmit",
+    "package": "pnpm build:prod && npx @vscode/vsce package --no-dependencies"
+  },
+  "dependencies": {
+    "@ai-dup-code-agent/scanner": "workspace:*",
+    "@ai-dup-code-agent/types": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.85.0",
+    "@types/node": "^20.0.0",
+    "@vscode/vsce": "^2.24.0",
+    "esbuild": "^0.21.0",
+    "typescript": "^5.4.0"
+  }
+}

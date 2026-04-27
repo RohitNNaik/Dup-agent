@@ -15,7 +15,12 @@
       "@ai-dup-code-agent/similarity/threshold": ["packages/similarity/src/threshold.ts"],
       "@ai-dup-code-agent/similarity/cluster": ["packages/similarity/src/cluster.ts"],
       "@ai-dup-code-agent/scanner": ["packages/scanner/src/scanRepo.ts"],
-      "@ai-dup-code-agent/reporter": ["packages/reporter/src/index.ts"]
+      "@ai-dup-code-agent/reporter": ["packages/reporter/src/index.ts"],
+      "@ai-dup-code-agent/git-hooks": ["packages/git-hooks/src/preCommit.ts"],
+      "@ai-dup-code-agent/git-hooks/gitDiff": ["packages/git-hooks/src/gitDiff.ts"],
+      "@ai-dup-code-agent/git-hooks/testGenerator": ["packages/git-hooks/src/testGenerator.ts"],
+      "@ai-dup-code-agent/git-hooks/testFileManager": ["packages/git-hooks/src/testFileManager.ts"],
+      "@ai-dup-code-agent/git-hooks/install": ["packages/git-hooks/src/install.ts"]
     },
     "lib": ["ES2022"],
     "strict": true,

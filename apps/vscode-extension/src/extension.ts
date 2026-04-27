@@ -1,4 +1,6 @@
 import * as vscode from 'vscode';
+import { execSync } from 'node:child_process';
+import path from 'node:path';
 import { DupCodeStatusBar } from './statusBar';
 import { DupCodeDiagnostics } from './diagnostics';
 import { ScannerManager } from './scanner';
@@ -7,13 +9,18 @@ import { Logger } from './logger';
 import { SecretStore } from './secretStore';
 import { ScanCache } from './cache';
 import { debounce } from './debounce';
-import { isAutoScanEnabled, getScanDelay, getWatchedExtensions } from './settings';
+import {
+  isAutoScanEnabled, getScanDelay, getWatchedExtensions, getTestGenOptions,
+  isAutoTestOnCommitEnabled, isAutoTestOnSaveEnabled,
+} from './settings';
+import { TestGenManager } from './testGenManager';
 
 import type { CodeChunk, ScanResult } from '@ai-dup-code-agent/types';
 import type { DuplicateTarget } from './codeLens';
 
 // ── Module-level references kept for deactivation cleanup ──────────────────────
 let scanner: ScannerManager | undefined;
+let testGen: TestGenManager | undefined;
 let debouncedScan: { call: () => void; cancel: () => void } | undefined;
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -27,6 +34,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const lensProvider = new DupCodeLensProvider();
   const cache       = new ScanCache();
   scanner           = new ScannerManager(log);
+  testGen            = new TestGenManager(log);
 
   context.subscriptions.push(log, statusBar, diagnostics, lensProvider);
 
@@ -290,19 +298,249 @@ export function activate(context: vscode.ExtensionContext): void {
           preview: true,
         });
       }
-    )
+    ),
+
+    // ── Test generation commands ─────────────────────────────────────────────
+
+    // Generate tests for staged changes (git diff --cached)
+    vscode.commands.registerCommand('aiDupCode.generateTests', async () => {
+      const folder = vscode.workspace.workspaceFolders?.[0];
+      if (!folder) {
+        vscode.window.showWarningMessage('DupCode: No workspace folder open.');
+        return;
+      }
+
+      testGen!.cancel();
+      const options = getTestGenOptions(folder.uri.fsPath);
+
+      log.info(`Generating tests for staged changes in: ${folder.uri.fsPath}`);
+
+      await vscode.window.withProgress(
+        {
+          location: vscode.ProgressLocation.Notification,
+          title: 'AI Dup Code: Generating Tests for Staged Changes…',
+          cancellable: true,
+        },
+        async (_progress, token) => {
+          token.onCancellationRequested(() => testGen!.cancel());
+
+          try {
+            const result = await testGen!.generateTestsForStagedChanges(options);
+            const output = result.messages.join('\n');
+            log.info(output);
+
+            const testsCreated = result.testResults.filter((r) => r.testsAdded).length;
+            const totalTests = result.testResults.reduce((sum, r) => sum + r.testCaseCount, 0);
+
+            if (testsCreated > 0) {
+              const action = await vscode.window.showInformationMessage(
+                `DupCode: Generated ${totalTests} test(s) across ${testsCreated} file(s).` +
+                (result.duplicates.length > 0 ? ` ⚠ ${result.duplicates.length} duplicate(s) found.` : ''),
+                'Show Log',
+                'Open Test Files'
+              );
+              if (action === 'Show Log') log.show();
+              if (action === 'Open Test Files') {
+                for (const tr of result.testResults) {
+                  if (tr.testsAdded) {
+                    const uri = vscode.Uri.file(tr.testFilePath);
+                    await vscode.window.showTextDocument(uri, { preview: false });
+                  }
+                }
+              }
+            } else if (result.stagedFiles.length === 0) {
+              vscode.window.showWarningMessage('DupCode: No staged source files found. Run `git add` first.');
+            } else {
+              vscode.window.showInformationMessage('DupCode: All staged functions already have tests.');
+            }
+          } catch (err) {
+            const message = err instanceof Error ? err.message : String(err);
+            log.error('Test generation failed:', err);
+            vscode.window.showErrorMessage(`DupCode: Test generation failed — ${message}`);
+          }
+        }
+      );
+    }),
+
+    // Generate tests for the last commit (HEAD~1..HEAD)
+    vscode.commands.registerCommand('aiDupCode.generateTestsLastCommit', async () => {
+      const folder = vscode.workspace.workspaceFolders?.[0];
+      if (!folder) {
+        vscode.window.showWarningMessage('DupCode: No workspace folder open.');
+        return;
+      }
+
+      testGen!.cancel();
+      const options = getTestGenOptions(folder.uri.fsPath);
+
+      log.info(`Generating tests for last commit in: ${folder.uri.fsPath}`);
+
+      await vscode.window.withProgress(
+        {
+          location: vscode.ProgressLocation.Notification,
+          title: 'AI Dup Code: Generating Tests for Last Commit…',
+          cancellable: true,
+        },
+        async (_progress, token) => {
+          token.onCancellationRequested(() => testGen!.cancel());
+
+          try {
+            const result = await testGen!.generateTestsForLastCommit(options);
+            const output = result.messages.join('\n');
+            log.info(output);
+
+            const testsCreated = result.testResults.filter((r) => r.testsAdded).length;
+            const totalTests = result.testResults.reduce((sum, r) => sum + r.testCaseCount, 0);
+
+            if (testsCreated > 0) {
+              const action = await vscode.window.showInformationMessage(
+                `DupCode: Generated ${totalTests} test(s) across ${testsCreated} file(s) from last commit.`,
+                'Show Log',
+                'Open Test Files'
+              );
+              if (action === 'Show Log') log.show();
+              if (action === 'Open Test Files') {
+                for (const tr of result.testResults) {
+                  if (tr.testsAdded) {
+                    const uri = vscode.Uri.file(tr.testFilePath);
+                    await vscode.window.showTextDocument(uri, { preview: false });
+                  }
+                }
+              }
+            } else if (result.stagedFiles.length === 0) {
+              vscode.window.showWarningMessage('DupCode: No source files changed in last commit.');
+            } else {
+              vscode.window.showInformationMessage('DupCode: All changed functions already have tests.');
+            }
+          } catch (err) {
+            const message = err instanceof Error ? err.message : String(err);
+            log.error('Test generation failed:', err);
+            vscode.window.showErrorMessage(`DupCode: Test generation failed — ${message}`);
+          }
+        }
+      );
+    }),
+
+    // Generate tests for the currently active file
+    vscode.commands.registerCommand('aiDupCode.generateTestsForFile', async () => {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor) {
+        vscode.window.showWarningMessage('DupCode: No active editor.');
+        return;
+      }
+
+      const folder = vscode.workspace.workspaceFolders?.[0];
+      if (!folder) {
+        vscode.window.showWarningMessage('DupCode: No workspace folder open.');
+        return;
+      }
+
+      const filePath = editor.document.uri.fsPath;
+      const ext = filePath.includes('.') ? filePath.substring(filePath.lastIndexOf('.')) : '';
+      if (!['.ts', '.tsx', '.js', '.jsx'].includes(ext)) {
+        vscode.window.showWarningMessage('DupCode: Current file is not a supported source file (ts/tsx/js/jsx).');
+        return;
+      }
+
+      // Skip test files themselves
+      if (/\.(test|spec)\.(ts|tsx|js|jsx)$/.test(filePath)) {
+        vscode.window.showWarningMessage('DupCode: Cannot generate tests for a test file.');
+        return;
+      }
+
+      testGen!.cancel();
+      const options = getTestGenOptions(folder.uri.fsPath);
+
+      log.info(`Generating tests for: ${filePath}`);
+
+      await vscode.window.withProgress(
+        {
+          location: vscode.ProgressLocation.Notification,
+          title: `AI Dup Code: Generating Tests for ${vscode.workspace.asRelativePath(filePath)}…`,
+          cancellable: true,
+        },
+        async (_progress, token) => {
+          token.onCancellationRequested(() => testGen!.cancel());
+
+          try {
+            const result = await testGen!.generateTestsForFile(
+              filePath,
+              folder.uri.fsPath,
+              options.testFramework
+            );
+            const output = result.messages.join('\n');
+            log.info(output);
+
+            const testsCreated = result.testResults.filter((r) => r.testsAdded).length;
+
+            if (testsCreated > 0) {
+              const tr = result.testResults[0]!;
+              const action = await vscode.window.showInformationMessage(
+                `DupCode: Generated ${tr.testCaseCount} test(s) for ${tr.functionNames.join(', ')}.`,
+                'Open Test File',
+                'Show Log'
+              );
+              if (action === 'Open Test File') {
+                const uri = vscode.Uri.file(tr.testFilePath);
+                await vscode.window.showTextDocument(uri, { preview: false });
+              }
+              if (action === 'Show Log') log.show();
+            } else {
+              vscode.window.showInformationMessage('DupCode: All functions already have tests.');
+            }
+          } catch (err) {
+            const message = err instanceof Error ? err.message : String(err);
+            log.error('Test generation failed:', err);
+            vscode.window.showErrorMessage(`DupCode: Test generation failed — ${message}`);
+          }
+        }
+      );
+    })
   );
 
   // ── Auto-scan on file save ──────────────────────────────────────────────────
   context.subscriptions.push(
     vscode.workspace.onDidSaveTextDocument((doc) => {
-      if (!isAutoScanEnabled()) return;
       const ext = doc.fileName.includes('.')
         ? doc.fileName.substring(doc.fileName.lastIndexOf('.'))
         : '';
-      if (getWatchedExtensions().includes(ext)) {
+      const isSource = getWatchedExtensions().includes(ext);
+      const isTestFile = /\.(test|spec)\.(ts|tsx|js|jsx)$/.test(doc.fileName);
+
+      // Auto duplicate scan on save
+      if (isAutoScanEnabled() && isSource) {
         debouncedScan = makeDebouncedScan();
         debouncedScan.call();
+      }
+
+      // Auto test generation on save (off by default)
+      if (isAutoTestOnSaveEnabled() && isSource && !isTestFile) {
+        const folder = vscode.workspace.workspaceFolders?.[0];
+        if (folder) {
+          log.info(`Auto test-gen triggered by save: ${doc.fileName}`);
+          const options = getTestGenOptions(folder.uri.fsPath);
+          testGen!.generateTestsForFile(doc.fileName, folder.uri.fsPath, options.testFramework)
+            .then((result) => {
+              const created = result.testResults.filter((r) => r.testsAdded).length;
+              if (created > 0) {
+                const total = result.testResults.reduce((s, r) => s + r.testCaseCount, 0);
+                vscode.window.showInformationMessage(
+                  `DupCode: Auto-generated ${total} test(s) on save.`,
+                  'Open Test Files'
+                ).then((action) => {
+                  if (action === 'Open Test Files') {
+                    for (const tr of result.testResults) {
+                      if (tr.testsAdded) {
+                        vscode.window.showTextDocument(vscode.Uri.file(tr.testFilePath), { preview: false });
+                      }
+                    }
+                  }
+                });
+              }
+              log.info(result.messages.join('\n'));
+            })
+            .catch((err) => log.error('Auto test-gen on save failed:', err));
+        }
       }
     }),
 
@@ -321,6 +559,11 @@ export function activate(context: vscode.ExtensionContext): void {
     })
   );
 
+  // ── Auto test generation on git commit ─────────────────────────────────────
+  // Uses VS Code's built-in Git extension API to detect when HEAD changes
+  // (i.e. a new commit was made), then auto-generates tests for changed files.
+  setupGitCommitWatcher(context, log, testGen!);
+
   // ── Initial scan (skip if we just restored a fresh result) ─────────────────
   if (!restored) {
     setTimeout(() => runScan({ manual: false }), 1500);
@@ -330,8 +573,127 @@ export function activate(context: vscode.ExtensionContext): void {
   log.info('Extension activated.');
 }
 
+// ── Git commit watcher ─────────────────────────────────────────────────────
+// Watches the .git directory for ref changes (commits, merges, rebases).
+// When HEAD changes, automatically generates tests for the newly committed files.
+// Uses FileSystemWatcher for reliability instead of the Git extension API
+// (which can have race conditions and timing issues).
+
+function setupGitCommitWatcher(
+  context: vscode.ExtensionContext,
+  log: Logger,
+  testGenMgr: TestGenManager
+): void {
+  const folder = vscode.workspace.workspaceFolders?.[0];
+  if (!folder) return;
+
+  const cwd = folder.uri.fsPath;
+
+  // Find the .git directory (could be a file pointing to a worktree)
+  let gitDir: string;
+  try {
+    gitDir = execSync('git rev-parse --git-dir', { cwd, encoding: 'utf-8' }).trim();
+    if (!path.isAbsolute(gitDir)) {
+      gitDir = path.resolve(cwd, gitDir);
+    }
+  } catch {
+    log.info('Not a git repo — auto test-on-commit disabled.');
+    return;
+  }
+
+  // Read current HEAD commit
+  let lastCommit: string | undefined;
+  try {
+    lastCommit = execSync('git rev-parse HEAD', { cwd, encoding: 'utf-8' }).trim();
+  } catch {
+    // No commits yet — that's fine
+  }
+
+  log.info(`Git commit watcher active — repo: ${cwd}, HEAD: ${lastCommit?.slice(0, 7) ?? 'none'}`);
+
+  // Track whether we're already running test gen (prevent overlapping runs)
+  let generating = false;
+
+  async function onPossibleCommit(): Promise<void> {
+    if (!isAutoTestOnCommitEnabled()) return;
+    if (generating) return;
+
+    let currentCommit: string;
+    try {
+      currentCommit = execSync('git rev-parse HEAD', { cwd, encoding: 'utf-8' }).trim();
+    } catch {
+      return;
+    }
+
+    if (currentCommit === lastCommit) return;
+
+    lastCommit = currentCommit;
+    generating = true;
+
+    log.info(`New commit detected: ${currentCommit.slice(0, 7)} — generating tests…`);
+
+    try {
+      const options = getTestGenOptions(cwd);
+      const result = await testGenMgr.generateTestsForLastCommit(options);
+
+      const created = result.testResults.filter((r) => r.testsAdded).length;
+      const total = result.testResults.reduce((s, r) => s + r.testCaseCount, 0);
+
+      log.info(result.messages.join('\n'));
+
+      if (created > 0) {
+        vscode.window.showInformationMessage(
+          `DupCode: Auto-generated ${total} test(s) for commit ${currentCommit.slice(0, 7)}.`,
+          'Open Test Files',
+          'Show Log'
+        ).then((action) => {
+          if (action === 'Open Test Files') {
+            for (const tr of result.testResults) {
+              if (tr.testsAdded) {
+                vscode.window.showTextDocument(vscode.Uri.file(tr.testFilePath), { preview: false });
+              }
+            }
+          }
+          if (action === 'Show Log') log.show();
+        });
+      } else if (result.changedFunctions.length > 0) {
+        log.info('Commit analysed — all functions already have tests.');
+      } else {
+        log.info('Commit analysed — no testable functions in changed files.');
+      }
+    } catch (err) {
+      log.error('Auto test-gen on commit failed:', err);
+    } finally {
+      generating = false;
+    }
+  }
+
+  // Watch .git/HEAD and .git/refs/heads/ for changes.
+  // When a commit is made, git updates the ref file for the current branch.
+  const headPattern = new vscode.RelativePattern(gitDir, 'HEAD');
+  const refsPattern = new vscode.RelativePattern(gitDir, 'refs/heads/**');
+
+  const headWatcher = vscode.workspace.createFileSystemWatcher(headPattern);
+  const refsWatcher = vscode.workspace.createFileSystemWatcher(refsPattern);
+
+  // Debounce — git may touch multiple files during a single commit
+  let commitTimer: ReturnType<typeof setTimeout> | undefined;
+  function scheduleCheck(): void {
+    if (commitTimer) clearTimeout(commitTimer);
+    commitTimer = setTimeout(() => onPossibleCommit(), 500);
+  }
+
+  headWatcher.onDidChange(() => { log.info('[git-watcher] HEAD changed'); scheduleCheck(); });
+  headWatcher.onDidCreate(() => { log.info('[git-watcher] HEAD created'); scheduleCheck(); });
+  refsWatcher.onDidChange(() => { log.info('[git-watcher] ref changed'); scheduleCheck(); });
+  refsWatcher.onDidCreate(() => { log.info('[git-watcher] ref created'); scheduleCheck(); });
+
+  context.subscriptions.push(headWatcher, refsWatcher);
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 export function deactivate(): void {
   debouncedScan?.cancel();
   scanner?.cancel();
+  testGen?.cancel();
 }

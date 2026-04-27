@@ -13,7 +13,11 @@
     "lint": "turbo run lint",
     "test": "turbo run test",
     "clean": "turbo run clean",
-    "scan": "pnpm --filter @ai-dup-code-agent/cli run scan"
+    "scan": "pnpm --filter @ai-dup-code-agent/cli run scan",
+    "dupcode": "node apps/cli/dist/index.js",
+    "pre-commit": "node apps/cli/dist/index.js pre-commit",
+    "install-hooks": "node apps/cli/dist/index.js install-hooks",
+    "uninstall-hooks": "node apps/cli/dist/index.js uninstall-hooks"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",

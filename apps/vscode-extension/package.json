@@ -16,6 +16,9 @@
     "onCommand:aiDupCode.clear",
     "onCommand:aiDupCode.setApiKey",
     "onCommand:aiDupCode.showLog",
+    "onCommand:aiDupCode.generateTests",
+    "onCommand:aiDupCode.generateTestsLastCommit",
+    "onCommand:aiDupCode.generateTestsForFile",
     "workspaceContains:**/*.ts",
     "workspaceContains:**/*.js",
     "workspaceContains:**/*.tsx",
@@ -53,6 +56,24 @@
         "title": "Show Duplicates of This Function",
         "category": "AI Dup Code",
         "icon": "$(go-to-file)"
+      },
+      {
+        "command": "aiDupCode.generateTests",
+        "title": "Generate Tests for Staged Changes",
+        "category": "AI Dup Code",
+        "icon": "$(beaker)"
+      },
+      {
+        "command": "aiDupCode.generateTestsLastCommit",
+        "title": "Generate Tests for Last Commit",
+        "category": "AI Dup Code",
+        "icon": "$(git-commit)"
+      },
+      {
+        "command": "aiDupCode.generateTestsForFile",
+        "title": "Generate Tests for Current File",
+        "category": "AI Dup Code",
+        "icon": "$(file-code)"
       }
     ],
     "menus": {
@@ -60,7 +81,10 @@
         { "command": "aiDupCode.scan" },
         { "command": "aiDupCode.clear" },
         { "command": "aiDupCode.setApiKey" },
-        { "command": "aiDupCode.showLog" }
+        { "command": "aiDupCode.showLog" },
+        { "command": "aiDupCode.generateTests" },
+        { "command": "aiDupCode.generateTestsLastCommit" },
+        { "command": "aiDupCode.generateTestsForFile" }
       ],
       "editor/title": [
         {
@@ -118,6 +142,38 @@
           "type": "string",
           "default": "",
           "markdownDescription": "⚠ **Deprecated** — stores key as plaintext on disk. Use the **`AI Dup Code: Set OpenAI API Key`** command instead to store it securely in the system keychain.\n\nIf set here, the extension will still use it but will prompt you to migrate."
+        },
+        "aiDupCode.testFramework": {
+          "type": "string",
+          "enum": ["auto", "vitest", "jest", "node"],
+          "enumDescriptions": [
+            "Auto-detect from project dependencies (vitest → jest → node:test)",
+            "Generate tests using vitest (import { describe, it, expect } from 'vitest')",
+            "Generate tests using Jest globals (describe, it, expect)",
+            "Generate tests using Node.js built-in test runner (node:test + node:assert)"
+          ],
+          "default": "auto",
+          "description": "Test framework to use when generating test files. 'auto' inspects the target project's package.json."
+        },
+        "aiDupCode.autoStageTests": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically `git add` generated test files after creating them."
+        },
+        "aiDupCode.detectDuplicates": {
+          "type": "boolean",
+          "default": true,
+          "description": "Run duplicate detection alongside test generation for staged/committed changes."
+        },
+        "aiDupCode.autoTestOnCommit": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "**Automatically generate tests** when a git commit is detected. Analyses the committed changes and creates test files for new/modified functions."
+        },
+        "aiDupCode.autoTestOnSave": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Automatically generate tests when a source file is saved. Disabled by default — enable for a TDD-style workflow where tests are generated as you code."
         }
       }
     }

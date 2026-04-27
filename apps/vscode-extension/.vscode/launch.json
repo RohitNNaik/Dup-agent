@@ -2,14 +2,25 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Run Extension",
+      "name": "Run Extension (open folder picker)",
       "type": "extensionHost",
       "request": "launch",
       "args": [
-        "--extensionDevelopmentPath=${workspaceFolder}",
+        "--extensionDevelopmentPath=${workspaceFolder}/apps/vscode-extension"
+      ],
+      "outFiles": ["${workspaceFolder}/apps/vscode-extension/dist/**/*.js"],
+      "sourceMaps": true,
+      "preLaunchTask": "build"
+    },
+    {
+      "name": "Run Extension (scan this repo)",
+      "type": "extensionHost",
+      "request": "launch",
+      "args": [
+        "--extensionDevelopmentPath=${workspaceFolder}/apps/vscode-extension",
         "${workspaceFolder}"
       ],
-      "outFiles": ["${workspaceFolder}/dist/**/*.js"],
+      "outFiles": ["${workspaceFolder}/apps/vscode-extension/dist/**/*.js"],
       "sourceMaps": true,
       "preLaunchTask": "build"
     },
@@ -18,10 +29,10 @@
       "type": "extensionHost",
       "request": "launch",
       "args": [
-        "--extensionDevelopmentPath=${workspaceFolder}",
+        "--extensionDevelopmentPath=${workspaceFolder}/apps/vscode-extension",
         "/Users/r0n036d/Documents/digital-landscapes-ui"
       ],
-      "outFiles": ["${workspaceFolder}/dist/**/*.js"],
+      "outFiles": ["${workspaceFolder}/apps/vscode-extension/dist/**/*.js"],
       "sourceMaps": true,
       "preLaunchTask": "build"
     }

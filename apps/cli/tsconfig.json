@@ -11,6 +11,7 @@
     { "path": "../../packages/embeddings" },
     { "path": "../../packages/similarity" },
     { "path": "../../packages/scanner" },
-    { "path": "../../packages/reporter" }
+    { "path": "../../packages/reporter" },
+    { "path": "../../packages/git-hooks" }
   ]
 }

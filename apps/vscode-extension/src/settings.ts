@@ -60,3 +60,53 @@ export function getWatchedExtensions(): string[] {
     ['.ts', '.tsx', '.js', '.jsx']
   );
 }
+
+// ── Test generation settings ────────────────────────────────────────────────
+
+/** Whether auto-stage of generated test files is enabled. */
+export function isAutoStageTestsEnabled(): boolean {
+  return vscode.workspace.getConfiguration(SECTION).get<boolean>('autoStageTests', true);
+}
+
+/** Whether duplicate detection should run alongside test generation. */
+export function isDetectDuplicatesEnabled(): boolean {
+  return vscode.workspace.getConfiguration(SECTION).get<boolean>('detectDuplicates', true);
+}
+
+/** Get the configured test framework, or undefined to auto-detect. */
+export function getTestFramework(): 'vitest' | 'jest' | 'node' | undefined {
+  const value = vscode.workspace.getConfiguration(SECTION).get<string>('testFramework', 'auto');
+  if (value === 'vitest' || value === 'jest' || value === 'node') return value;
+  return undefined; // 'auto' → let TestGenManager detect
+}
+
+/** Whether auto-generate tests on commit is enabled. */
+export function isAutoTestOnCommitEnabled(): boolean {
+  return vscode.workspace.getConfiguration(SECTION).get<boolean>('autoTestOnCommit', true);
+}
+
+/** Whether auto-generate tests on file save is enabled. */
+export function isAutoTestOnSaveEnabled(): boolean {
+  return vscode.workspace.getConfiguration(SECTION).get<boolean>('autoTestOnSave', false);
+}
+
+/**
+ * Build a TestGenOptions object from VS Code settings for the given workspace.
+ */
+export function getTestGenOptions(workspaceRoot: string): import('./testGenManager').TestGenOptions {
+  const cfg = vscode.workspace.getConfiguration(SECTION);
+  const requestedProvider = cfg.get<'openai' | 'local'>('embeddingProvider', 'local');
+  const apiKey = process.env['OPENAI_API_KEY'] || cfg.get<string>('openaiApiKey', '').trim();
+  const embeddingProvider: 'openai' | 'local' =
+    requestedProvider === 'openai' && !apiKey ? 'local' : requestedProvider;
+
+  return {
+    cwd: workspaceRoot,
+    threshold: cfg.get<number>('threshold', 0.72),
+    extensions: cfg.get<string[]>('extensions', ['.ts', '.tsx', '.js', '.jsx']),
+    embeddingProvider,
+    autoStageTests: isAutoStageTestsEnabled(),
+    detectDuplicates: isDetectDuplicatesEnabled(),
+    testFramework: getTestFramework(),
+  };
+}

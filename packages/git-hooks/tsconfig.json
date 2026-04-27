@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "."
+  },
+  "include": ["src", "__tests__", "../../typings"],
+  "exclude": ["node_modules", "dist"],
+  "references": [
+    { "path": "../types" },
+    { "path": "../parser" },
+    { "path": "../embeddings" },
+    { "path": "../similarity" },
+    { "path": "../scanner" }
+  ]
+}

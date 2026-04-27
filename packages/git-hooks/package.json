@@ -1,0 +1,47 @@
+{
+  "name": "@ai-dup-code-agent/git-hooks",
+  "version": "0.1.0",
+  "description": "Git pre-commit hook for duplicate detection and auto test generation",
+  "type": "module",
+  "main": "./dist/src/preCommit.js",
+  "types": "./dist/src/preCommit.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/src/preCommit.js",
+      "types": "./dist/src/preCommit.d.ts"
+    },
+    "./gitDiff": {
+      "import": "./dist/src/gitDiff.js",
+      "types": "./dist/src/gitDiff.d.ts"
+    },
+    "./testGenerator": {
+      "import": "./dist/src/testGenerator.js",
+      "types": "./dist/src/testGenerator.d.ts"
+    },
+    "./testFileManager": {
+      "import": "./dist/src/testFileManager.js",
+      "types": "./dist/src/testFileManager.d.ts"
+    },
+    "./install": {
+      "import": "./dist/src/install.js",
+      "types": "./dist/src/install.d.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc --build",
+    "dev": "tsc --build --watch",
+    "clean": "rm -rf dist",
+    "test": "node --test dist/__tests__/*.test.js"
+  },
+  "dependencies": {
+    "@ai-dup-code-agent/types": "workspace:*",
+    "@ai-dup-code-agent/parser": "workspace:*",
+    "@ai-dup-code-agent/embeddings": "workspace:*",
+    "@ai-dup-code-agent/similarity": "workspace:*",
+    "@ai-dup-code-agent/scanner": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "typescript": "^5.4.0"
+  }
+}

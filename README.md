@@ -11,22 +11,27 @@ An AI-powered monorepo tool that detects semantically duplicate or near-duplicat
 - **Multiple Output Formats**: Console, JSON, HTML reports
 - **Configurable Thresholds**: Adjustable similarity detection (0-100%)
 - **Monorepo Architecture**: Modular, scalable design with TypeScript
+- **VS Code Extension**: Real-time duplicate detection with CodeLens, diagnostics, and secure API key storage
+- **Automatic Test Generation**: Detects git commits and generates test cases for new/changed functions
+- **Git Pre-Commit Hook**: Analyses staged changes before commit for duplicates and auto-generates tests
 
 ## 🏗️ Architecture
 
 ```
 ai-dup-code-agent/
 ├── apps/
-│   ├── cli/          # CLI entry point & commands
-│   └── web/          # React dashboard (future)
+│   ├── cli/              # CLI entry point & commands
+│   ├── vscode-extension/ # VS Code extension (duplicate detection + test generation)
+│   └── web/              # React dashboard (future)
 ├── packages/
-│   ├── parser/       # AST parsing & function extraction
-│   ├── embeddings/   # Embedding generation (OpenAI/local)
-│   ├── similarity/   # Cosine similarity & clustering
-│   ├── scanner/      # Pipeline orchestration
-│   ├── reporter/     # Multi-format output generation
-│   └── types/        # Shared TypeScript interfaces
-└── infra/            # Docker, CI, configuration
+│   ├── parser/           # AST parsing & function extraction
+│   ├── embeddings/       # Embedding generation (OpenAI/local)
+│   ├── similarity/       # Cosine similarity & clustering
+│   ├── scanner/          # Pipeline orchestration
+│   ├── git-hooks/        # Git pre-commit hook & test generation engine
+│   ├── reporter/         # Multi-format output generation
+│   └── types/            # Shared TypeScript interfaces
+└── infra/                # Docker, CI, configuration
 ```
 
 ## 🔧 How It Works
@@ -123,6 +128,95 @@ pnpm scan -- --path ./src --extensions .ts,.tsx --exclude dist,node_modules
 pnpm scan -- --path ./project --format html --output duplicate-report.html
 ```
 
+## 🧩 VS Code Extension
+
+The extension brings duplicate detection **and** automatic test generation directly into your editor. Install it in any project — it works independently of the monorepo.
+
+### Installation
+
+```bash
+# From the monorepo root
+cd apps/vscode-extension
+node esbuild.mjs --production
+npx @vscode/vsce package --no-dependencies
+# Install the generated .vsix file in VS Code
+```
+
+### Commands (Command Palette)
+
+| Command | Description |
+|---------|-------------|
+| **AI Dup Code: Scan for Duplicate Code** | Full workspace duplicate scan |
+| **AI Dup Code: Generate Tests for Staged Changes** | Parse `git diff --cached`, generate tests for changed functions |
+| **AI Dup Code: Generate Tests for Last Commit** | Generate tests for functions changed in `HEAD~1..HEAD` |
+| **AI Dup Code: Generate Tests for Current File** | Generate tests for all functions in the active editor file |
+| **AI Dup Code: Clear Duplicate Code Warnings** | Clear cached results and diagnostics |
+| **AI Dup Code: Set OpenAI API Key** | Store API key securely in system keychain |
+| **AI Dup Code: Show Log** | Open the extension output channel |
+
+### Automatic Test Generation
+
+The extension automatically detects git commits and generates tests — no manual action needed:
+
+1. **On Commit** (`aiDupCode.autoTestOnCommit` — enabled by default): Watches `.git/refs/heads/` for changes. When a new commit is detected, parses the changed files, extracts new/modified functions, and generates test cases.
+2. **On Save** (`aiDupCode.autoTestOnSave` — disabled by default): Generates tests every time a source file is saved. Enable for a TDD-style workflow.
+
+### Test Framework Auto-Detection
+
+The extension automatically detects your project's test framework from `package.json`:
+
+| Framework | Detection | Generated Import |
+|-----------|-----------|------------------|
+| **Vitest** | `vitest` in dependencies | `import { describe, it, expect } from 'vitest'` |
+| **Jest** | `jest` or `ts-jest` in dependencies | Jest globals (no import needed) |
+| **Node.js** | Fallback | `import { describe, it } from 'node:test'` |
+
+Override via setting: `aiDupCode.testFramework` (`auto`, `vitest`, `jest`, `node`)
+
+### Generated Test Types
+
+For each function, the extension generates:
+
+- **Smoke test** — verifies the function executes without throwing
+- **Return type assertion** — validates boolean/array/object return types
+- **Edge-case test** — calls with empty/zero/falsy values
+- **Error handling test** — exercises try/catch and throw paths
+
+### Extension Settings
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `aiDupCode.threshold` | `0.72` | Composite similarity threshold (0–1) |
+| `aiDupCode.autoScan` | `true` | Auto-scan for duplicates on file save |
+| `aiDupCode.embeddingProvider` | `"local"` | `"local"` or `"openai"` |
+| `aiDupCode.testFramework` | `"auto"` | `"auto"`, `"vitest"`, `"jest"`, `"node"` |
+| `aiDupCode.autoTestOnCommit` | `true` | Auto-generate tests when a commit is detected |
+| `aiDupCode.autoTestOnSave` | `false` | Auto-generate tests on file save |
+| `aiDupCode.autoStageTests` | `true` | Auto `git add` generated test files |
+| `aiDupCode.detectDuplicates` | `true` | Run duplicate detection alongside test gen |
+
+## 🪝 Git Pre-Commit Hook
+
+The `@ai-dup-code-agent/git-hooks` package provides a CLI-based pre-commit hook:
+
+```bash
+# Install the git hook
+pnpm install-hooks
+
+# Run manually
+pnpm pre-commit
+
+# Uninstall
+pnpm uninstall-hooks
+```
+
+The hook runs a 5-step pipeline on every commit:
+1. **Get staged files** — `git diff --cached --name-status`
+2. **Extract changed functions** — AST parsing of modified regions
+3. **Duplicate detection** — embedding + multi-signal comparison
+4. **Generate tests** — creates/updates test files for changed functions
+5. **Auto-stage tests** — `git add` the generated test files
+
 ## 🔑 OpenAI API Key Usage
 
 The OpenAI API key is used specifically for generating semantic embeddings:
@@ -158,7 +252,9 @@ export async function openAIEmbed(texts: string[]): Promise<number[][]> {
 | **`@ai-dup-code-agent/similarity`** | Cosine similarity and clustering algorithms | Pure TypeScript |
 | **`@ai-dup-code-agent/scanner`** | Pipeline orchestration and workflow management | `glob` |
 | **`@ai-dup-code-agent/reporter`** | Multi-format output generation | `chalk` for console formatting |
+| **`@ai-dup-code-agent/git-hooks`** | Git pre-commit hook & test generation engine | `@ai-dup-code-agent/parser`, `@ai-dup-code-agent/embeddings` |
 | **`@ai-dup-code-agent/types`** | Shared TypeScript interfaces and types | Type definitions only |
+| **`ai-dup-code-agent-vscode`** | VS Code extension (duplicate detection + test generation) | `esbuild`, `@types/vscode` |
 
 ## 🎛️ Configuration Options
 

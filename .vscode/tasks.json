@@ -2,13 +2,21 @@
   "version": "2.0.0",
   "tasks": [
     {
+      "label": "link-externals",
+      "type": "shell",
+      "command": "mkdir -p node_modules/@babel && ln -sfn $(ls -d ../../node_modules/.pnpm/@babel+parser@*/node_modules/@babel/parser | head -1) node_modules/@babel/parser && ln -sfn $(ls -d ../../node_modules/.pnpm/@babel+traverse@*/node_modules/@babel/traverse | head -1) node_modules/@babel/traverse",
+      "options": { "cwd": "${workspaceFolder}/apps/vscode-extension" },
+      "presentation": { "reveal": "silent", "panel": "shared" }
+    },
+    {
       "label": "build-extension",
       "type": "shell",
       "command": "node esbuild.mjs",
       "options": { "cwd": "${workspaceFolder}/apps/vscode-extension" },
       "group": { "kind": "build", "isDefault": true },
       "presentation": { "reveal": "silent", "panel": "shared" },
-      "problemMatcher": "$tsc"
+      "problemMatcher": "$tsc",
+      "dependsOn": ["link-externals"]
     }
   ]
 }

@@ -14,6 +14,9 @@
   <li><strong>Configurable Thresholds</strong>: Adjustable similarity detection (0-100%)</li>
   <li><strong>Monorepo Architecture</strong>: Modular, scalable design with TypeScript</li>
   <li><strong>VS Code Extension</strong>: Inline duplicate detection with CodeLens, diagnostics, and secure API key storage</li>
+  <li><strong>Automatic Test Generation</strong>: Detects git commits and generates test cases for new/changed functions automatically</li>
+  <li><strong>Git Pre-Commit Hook</strong>: Analyses staged changes before commit for duplicates and auto-generates tests</li>
+  <li><strong>Test Framework Auto-Detection</strong>: Automatically detects vitest, jest, or node:test from the target project</li>
 </ol>
 <p>Steps Involved to Set Up:</p>
 <ol>
@@ -38,6 +41,7 @@
 │   ├── embeddings/       # Embedding generation (OpenAI/local)
 │   ├── similarity/       # Cosine similarity & clustering
 │   ├── scanner/          # Pipeline orchestration
+│   ├── git-hooks/        # Git pre-commit hook & test generation engine
 │   ├── reporter/         # Multi-format output generation
 │   └── types/            # Shared TypeScript interfaces
 └── infra/                # Docker, CI, configuration]]></ac:plain-text-body>
@@ -104,6 +108,16 @@
       <td>Glob</td>
       <td>10.4</td>
       <td>File pattern matching</td>
+    </tr>
+    <tr>
+      <td>VS Code Extension API</td>
+      <td>1.85+</td>
+      <td>Editor integration (CodeLens, diagnostics, FileSystemWatcher)</td>
+    </tr>
+    <tr>
+      <td>esbuild</td>
+      <td>0.21</td>
+      <td>Extension bundling (single-file CJS output)</td>
     </tr>
     <tr>
       <td>React</td>
@@ -368,9 +382,19 @@ export async function localEmbed(texts: string[]): Promise<number[][]> {
       <td><code>chalk</code></td>
     </tr>
     <tr>
+      <td><code>@ai-dup-code-agent/git-hooks</code></td>
+      <td>Git pre-commit hook, test generation engine, and git diff analysis</td>
+      <td><code>@ai-dup-code-agent/parser</code>, <code>@ai-dup-code-agent/embeddings</code>, <code>@ai-dup-code-agent/similarity</code></td>
+    </tr>
+    <tr>
       <td><code>@ai-dup-code-agent/types</code></td>
       <td>Shared TypeScript interfaces and types</td>
       <td>Type definitions only</td>
+    </tr>
+    <tr>
+      <td><code>ai-dup-code-agent-vscode</code></td>
+      <td>VS Code extension (duplicate detection + auto test generation)</td>
+      <td><code>esbuild</code>, <code>@types/vscode</code></td>
     </tr>
   </tbody>
 </table>
@@ -398,7 +422,8 @@ pnpm scan -- --path ./src --extensions .ts,.tsx --exclude dist,node_modules
 pnpm scan -- --path ./project --format html --output duplicate-report.html]]></ac:plain-text-body>
 </ac:structured-macro>
 <h2>2. VS Code Extension (<code>apps/vscode-extension</code>)</h2>
-<p>Inline duplicate detection inside the editor with the following commands:</p>
+<p>The VS Code extension provides <strong>real-time duplicate detection</strong> and <strong>automatic test generation</strong> inside the editor. It works as a standalone extension in any project.</p>
+<h3>Extension Commands</h3>
 <table class="wrapped">
   <colgroup>
     <col/>
@@ -410,37 +435,208 @@ pnpm scan -- --path ./project --format html --output duplicate-report.html]]></a
       <th scope="col">Description</th>
     </tr>
     <tr>
-      <td><code>aiDupCode.scan</code></td>
-      <td>Manually trigger a duplicate scan</td>
+      <td><code>AI Dup Code: Scan for Duplicate Code</code></td>
+      <td>Full workspace duplicate scan</td>
     </tr>
     <tr>
-      <td><code>aiDupCode.clear</code></td>
-      <td>Clear cached scan results and diagnostics</td>
+      <td><code>AI Dup Code: Generate Tests for Staged Changes</code></td>
+      <td>Parse <code>git diff --cached</code>, generate tests for changed functions</td>
     </tr>
     <tr>
-      <td><code>aiDupCode.setApiKey</code></td>
-      <td>Securely store OpenAI API key in system keychain</td>
+      <td><code>AI Dup Code: Generate Tests for Last Commit</code></td>
+      <td>Generate tests for functions changed in <code>HEAD~1..HEAD</code></td>
     </tr>
     <tr>
-      <td><code>aiDupCode.showLog</code></td>
-      <td>Open the extension output log channel</td>
+      <td><code>AI Dup Code: Generate Tests for Current File</code></td>
+      <td>Generate tests for all functions in the active editor file</td>
     </tr>
     <tr>
-      <td><code>aiDupCode.showDuplicates</code></td>
-      <td>Show all duplicates of a function via context menu</td>
+      <td><code>AI Dup Code: Clear Duplicate Code Warnings</code></td>
+      <td>Clear cached results and diagnostics</td>
+    </tr>
+    <tr>
+      <td><code>AI Dup Code: Set OpenAI API Key</code></td>
+      <td>Store API key securely in system keychain</td>
+    </tr>
+    <tr>
+      <td><code>AI Dup Code: Show Log</code></td>
+      <td>Open the extension output channel</td>
     </tr>
   </tbody>
 </table>
-<p>VS Code Extension features:</p>
+<h3>Automatic Test Generation</h3>
+<p>The extension automatically detects git commits and generates test cases &#8212; no manual action needed:</p>
 <ul>
-  <li>Diagnostics in Problems panel (warnings for each duplicate pair)</li>
+  <li><strong>On Commit</strong> (<code>aiDupCode.autoTestOnCommit</code> &#8212; enabled by default): Watches <code>.git/refs/heads/</code> for changes via VS Code FileSystemWatcher. When a new commit is detected, parses changed files, extracts new/modified functions, and generates test cases.</li>
+  <li><strong>On Save</strong> (<code>aiDupCode.autoTestOnSave</code> &#8212; disabled by default): Generates tests every time a source file is saved. Enable for a TDD-style workflow.</li>
+</ul>
+<h3>Test Framework Auto-Detection</h3>
+<p>The extension automatically detects the project's test framework from <code>package.json</code>:</p>
+<table class="wrapped">
+  <colgroup>
+    <col/>
+    <col/>
+    <col/>
+  </colgroup>
+  <tbody>
+    <tr>
+      <th scope="col">Framework</th>
+      <th scope="col">Detection</th>
+      <th scope="col">Generated Import</th>
+    </tr>
+    <tr>
+      <td>Vitest</td>
+      <td><code>vitest</code> in dependencies</td>
+      <td><code>import { describe, it, expect } from 'vitest'</code></td>
+    </tr>
+    <tr>
+      <td>Jest</td>
+      <td><code>jest</code> or <code>ts-jest</code> in dependencies</td>
+      <td>Jest globals (no import needed)</td>
+    </tr>
+    <tr>
+      <td>Node.js built-in</td>
+      <td>Fallback</td>
+      <td><code>import { describe, it } from 'node:test'</code></td>
+    </tr>
+  </tbody>
+</table>
+<p>Override via setting: <code>aiDupCode.testFramework</code> (<code>auto</code>, <code>vitest</code>, <code>jest</code>, <code>node</code>)</p>
+<h3>Generated Test Types</h3>
+<p>For each function, the extension generates up to 4 test types:</p>
+<ul>
+  <li><strong>Smoke test</strong> &#8212; verifies the function executes without throwing</li>
+  <li><strong>Return type assertion</strong> &#8212; validates boolean, array, or object return types</li>
+  <li><strong>Edge-case test</strong> &#8212; calls with empty, zero, and falsy values</li>
+  <li><strong>Error handling test</strong> &#8212; exercises try/catch and throw paths</li>
+</ul>
+<h3>Extension Settings</h3>
+<table class="wrapped">
+  <colgroup>
+    <col/>
+    <col/>
+    <col/>
+  </colgroup>
+  <tbody>
+    <tr>
+      <th scope="col">Setting</th>
+      <th scope="col">Default</th>
+      <th scope="col">Description</th>
+    </tr>
+    <tr>
+      <td><code>aiDupCode.threshold</code></td>
+      <td>0.72</td>
+      <td>Composite similarity threshold (0&#8211;1)</td>
+    </tr>
+    <tr>
+      <td><code>aiDupCode.autoScan</code></td>
+      <td>true</td>
+      <td>Auto-scan for duplicates on file save</td>
+    </tr>
+    <tr>
+      <td><code>aiDupCode.embeddingProvider</code></td>
+      <td>"local"</td>
+      <td>"local" or "openai"</td>
+    </tr>
+    <tr>
+      <td><code>aiDupCode.testFramework</code></td>
+      <td>"auto"</td>
+      <td>"auto", "vitest", "jest", "node"</td>
+    </tr>
+    <tr>
+      <td><code>aiDupCode.autoTestOnCommit</code></td>
+      <td>true</td>
+      <td>Auto-generate tests when a commit is detected</td>
+    </tr>
+    <tr>
+      <td><code>aiDupCode.autoTestOnSave</code></td>
+      <td>false</td>
+      <td>Auto-generate tests on file save</td>
+    </tr>
+    <tr>
+      <td><code>aiDupCode.autoStageTests</code></td>
+      <td>true</td>
+      <td>Auto <code>git add</code> generated test files</td>
+    </tr>
+    <tr>
+      <td><code>aiDupCode.detectDuplicates</code></td>
+      <td>true</td>
+      <td>Run duplicate detection alongside test generation</td>
+    </tr>
+  </tbody>
+</table>
+<p>VS Code Extension additional features:</p>
+<ul>
+  <li>Diagnostics in Problems panel (warnings for each duplicate pair with per-signal breakdown)</li>
   <li>CodeLens indicators above duplicate function declarations</li>
   <li>Secure API key storage via VS Code SecretStorage (system keychain)</li>
-  <li>Session-level result caching (persists across reloads via globalState)</li>
-  <li>Auto-scan on file save with debounce</li>
+  <li>Session-level result caching (persists across reloads via globalState, 1-hour TTL)</li>
+  <li>Auto-scan on file save with configurable debounce</li>
   <li>Cancellable scans with progress indicator</li>
+  <li>Git commit detection via FileSystemWatcher on <code>.git/refs/heads/</code></li>
 </ul>
-<h2>3. Web Dashboard (<code>apps/web</code>)</h2>
+<h2>3. Git Pre-Commit Hook (<code>packages/git-hooks</code>)</h2>
+<p>The <code>@ai-dup-code-agent/git-hooks</code> package provides a CLI-based pre-commit hook that runs automatically before every commit:</p>
+<ac:structured-macro ac:macro-id="hooks-code-01" ac:name="code" ac:schema-version="1">
+  <ac:parameter ac:name="language">bash</ac:parameter>
+  <ac:plain-text-body><![CDATA[# Install the git hook
+pnpm install-hooks
+
+# Run manually
+pnpm pre-commit
+
+# Uninstall
+pnpm uninstall-hooks]]></ac:plain-text-body>
+</ac:structured-macro>
+<p>The hook runs a <strong>5-step pipeline</strong> on every commit:</p>
+<ol>
+  <li><strong>Get staged files</strong> &#8212; <code>git diff --cached --name-status</code></li>
+  <li><strong>Extract changed functions</strong> &#8212; AST parsing of modified line ranges</li>
+  <li><strong>Duplicate detection</strong> &#8212; embedding + multi-signal comparison on changed functions</li>
+  <li><strong>Generate tests</strong> &#8212; creates new test files or appends to existing ones</li>
+  <li><strong>Auto-stage tests</strong> &#8212; <code>git add</code> the generated test files so they&#8217;re included in the commit</li>
+</ol>
+<p>Pre-commit hook options:</p>
+<table class="wrapped">
+  <colgroup>
+    <col/>
+    <col/>
+    <col/>
+  </colgroup>
+  <tbody>
+    <tr>
+      <th scope="col">Option</th>
+      <th scope="col">Default</th>
+      <th scope="col">Description</th>
+    </tr>
+    <tr>
+      <td><code>--threshold</code></td>
+      <td>0.72</td>
+      <td>Similarity threshold for duplicate detection</td>
+    </tr>
+    <tr>
+      <td><code>--provider</code></td>
+      <td>local</td>
+      <td>Embedding provider (local or openai)</td>
+    </tr>
+    <tr>
+      <td><code>--no-tests</code></td>
+      <td>&#8212;</td>
+      <td>Skip test generation</td>
+    </tr>
+    <tr>
+      <td><code>--no-stage</code></td>
+      <td>&#8212;</td>
+      <td>Don&#8217;t auto-stage generated tests</td>
+    </tr>
+    <tr>
+      <td><code>--block</code></td>
+      <td>&#8212;</td>
+      <td>Block commit if duplicates found</td>
+    </tr>
+  </tbody>
+</table>
+<h2>4. Web Dashboard (<code>apps/web</code>)</h2>
 <p>React-based visual interface &#8212; <strong>work in progress</strong>.</p>
 <p>
   <br/>
@@ -936,34 +1132,56 @@ await htmlReporter(result, './reports/duplicates.html');]]></ac:plain-text-body>
   <br/>
 </p>
 <h2>VS Code Extension Usage</h2>
-<p>The VS Code extension provides real-time duplicate detection as you code:</p>
+<p>The VS Code extension provides real-time duplicate detection and automatic test generation as you code:</p>
 <ac:structured-macro ac:macro-id="vscode-code-01" ac:name="code" ac:schema-version="1">
   <ac:parameter ac:name="language">ts</ac:parameter>
   <ac:plain-text-body><![CDATA[// Extension activation (apps/vscode-extension/src/extension.ts)
 export function activate(context: vscode.ExtensionContext): void {
-  const scanner    = new ScannerManager(log);
-  const diagnostics = new DupCodeDiagnostics();
-  const lensProvider = new DupCodeLensProvider();
+  const scanner  = new ScannerManager(log);
+  const testGen  = new TestGenManager(log);
 
-  // Register CodeLens for TS/JS files
-  vscode.languages.registerCodeLensProvider(
-    [
-      { language: 'typescript' },
-      { language: 'javascript' },
-      { language: 'typescriptreact' },
-      { language: 'javascriptreact' },
-    ],
-    lensProvider
-  );
+  // Register duplicate detection (CodeLens, diagnostics)
+  vscode.languages.registerCodeLensProvider([...], lensProvider);
 
   // Auto-scan on file save
   vscode.workspace.onDidSaveTextDocument((doc) => {
-    if (isAutoScanEnabled() && getWatchedExtensions().includes(ext)) {
-      debouncedScan.call();
+    if (isAutoScanEnabled()) debouncedScan.call();
+    if (isAutoTestOnSaveEnabled()) testGen.generateTestsForFile(doc.fileName, cwd);
+  });
+
+  // Auto test-gen on commit (watches .git/refs/heads/ for changes)
+  setupGitCommitWatcher(context, log, testGen);
+}
+
+// Git commit watcher — FileSystemWatcher on .git/refs/heads/**
+function setupGitCommitWatcher(context, log, testGen) {
+  const refsWatcher = vscode.workspace.createFileSystemWatcher(
+    new vscode.RelativePattern(gitDir, 'refs/heads/**')
+  );
+  refsWatcher.onDidChange(() => {
+    const currentCommit = execSync('git rev-parse HEAD', { cwd }).trim();
+    if (currentCommit !== lastCommit) {
+      lastCommit = currentCommit;
+      testGen.generateTestsForLastCommit(options);
     }
   });
 }]]></ac:plain-text-body>
 </ac:structured-macro>
+<p>
+  <br/>
+</p>
+<h3>Test Generation Pipeline</h3>
+<p>When a commit is detected or a command is triggered, the test generation follows this flow:</p>
+<ol>
+  <li><strong>Detect changes</strong> &#8212; <code>git diff --cached</code> (staged) or <code>git diff HEAD~1 HEAD</code> (last commit)</li>
+  <li><strong>Parse functions</strong> &#8212; Babel AST extracts functions from changed files</li>
+  <li><strong>Filter by changed lines</strong> &#8212; Only functions overlapping with modified line ranges</li>
+  <li><strong>Auto-detect framework</strong> &#8212; Inspects <code>package.json</code> for vitest/jest/node:test</li>
+  <li><strong>Generate test cases</strong> &#8212; Smoke, return-type, edge-case, and error-handling tests</li>
+  <li><strong>Find or create test file</strong> &#8212; Searches for <code>*.test.ts</code>, <code>*.spec.ts</code>, <code>__tests__/</code> patterns</li>
+  <li><strong>Merge intelligently</strong> &#8212; Appends new tests to existing files without duplicating; merges imports</li>
+  <li><strong>Auto-stage</strong> &#8212; Optionally runs <code>git add</code> on generated files</li>
+</ol>
 <p>
   <br/>
 </p>

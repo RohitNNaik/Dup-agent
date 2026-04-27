@@ -23,6 +23,9 @@ importers:
 
   apps/cli:
     dependencies:
+      '@ai-dup-code-agent/git-hooks':
+        specifier: workspace:*
+        version: link:../../packages/git-hooks
       '@ai-dup-code-agent/reporter':
         specifier: workspace:*
         version: link:../../packages/reporter
@@ -88,6 +91,31 @@ importers:
       openai:
         specifier: ^4.47.0
         version: 4.104.0
+    devDependencies:
+      '@types/node':
+        specifier: ^20.0.0
+        version: 20.19.39
+      typescript:
+        specifier: ^5.4.0
+        version: 5.9.3
+
+  packages/git-hooks:
+    dependencies:
+      '@ai-dup-code-agent/embeddings':
+        specifier: workspace:*
+        version: link:../embeddings
+      '@ai-dup-code-agent/parser':
+        specifier: workspace:*
+        version: link:../parser
+      '@ai-dup-code-agent/scanner':
+        specifier: workspace:*
+        version: link:../scanner
+      '@ai-dup-code-agent/similarity':
+        specifier: workspace:*
+        version: link:../similarity
+      '@ai-dup-code-agent/types':
+        specifier: workspace:*
+        version: link:../types
     devDependencies:
       '@types/node':
         specifier: ^20.0.0

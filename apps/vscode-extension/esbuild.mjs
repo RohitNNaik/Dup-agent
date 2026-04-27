@@ -13,11 +13,16 @@ const buildOptions = {
   entryPoints: ['src/extension.ts'],
   bundle: true,
   outfile: 'dist/extension.js',
-  // vscode          — injected by the extension host at runtime
+  // vscode            — injected by the extension host at runtime
   // @xenova/transformers — optional heavy dep, caught by local.ts fallback
-  // @babel/parser + @babel/traverse — large CJS packages with circular deps
-  //   that break when bundled; loaded from node_modules symlinks at runtime
-  external: ['vscode', '@xenova/transformers', '@babel/parser', '@babel/traverse'],
+  external: ['vscode', '@xenova/transformers'],
+  // Resolve @babel/* and other deps from the pnpm virtual store since the
+  // extension is excluded from the pnpm workspace and has no own node_modules.
+  nodePaths: [
+    resolve(root, 'node_modules/.pnpm/@babel+traverse@7.29.0/node_modules'),
+    resolve(root, 'node_modules/.pnpm/@babel+parser@7.29.2/node_modules'),
+    resolve(root, 'node_modules'),
+  ],
   format: 'cjs',
   platform: 'node',
   target: 'node18',
@@ -31,11 +36,27 @@ const buildOptions = {
   // Use CJS-first conditions so packages like @babel/traverse resolve their
   // CommonJS build — avoids ESM↔CJS interop issues in the bundled output.
   conditions: ['require', 'node', 'default'],
-  // Map monorepo workspace packages → their compiled dist files
-  // (pnpm symlinks aren't created when network is blocked)
+  // Map monorepo workspace packages → their compiled dist files.
+  // Subpath exports MUST come before base package aliases because esbuild
+  // alias matching is prefix-based — without explicit subpath entries,
+  // e.g. "@ai-dup-code-agent/parser/extractFunctions" would map to
+  // "parse.js/extractFunctions" (invalid).
   alias: {
-    '@ai-dup-code-agent/scanner': resolve(root, 'packages/scanner/dist/scanRepo.js'),
-    '@ai-dup-code-agent/types':   resolve(root, 'packages/types/dist/index.js'),
+    // ── parser subpaths ───────────────────────────────────────────────
+    '@ai-dup-code-agent/parser/extractFunctions': resolve(root, 'packages/parser/dist/extractFunctions.js'),
+    '@ai-dup-code-agent/parser/normalize':        resolve(root, 'packages/parser/dist/normalize.js'),
+    '@ai-dup-code-agent/parser':                  resolve(root, 'packages/parser/dist/parse.js'),
+
+    // ── similarity subpaths ───────────────────────────────────────────
+    '@ai-dup-code-agent/similarity/threshold':    resolve(root, 'packages/similarity/dist/threshold.js'),
+    '@ai-dup-code-agent/similarity/cluster':      resolve(root, 'packages/similarity/dist/cluster.js'),
+    '@ai-dup-code-agent/similarity/multiSignal':  resolve(root, 'packages/similarity/dist/multiSignal.js'),
+    '@ai-dup-code-agent/similarity':              resolve(root, 'packages/similarity/dist/cosine.js'),
+
+    // ── flat packages ─────────────────────────────────────────────────
+    '@ai-dup-code-agent/embeddings': resolve(root, 'packages/embeddings/dist/embed.js'),
+    '@ai-dup-code-agent/scanner':    resolve(root, 'packages/scanner/dist/scanRepo.js'),
+    '@ai-dup-code-agent/types':      resolve(root, 'packages/types/dist/index.js'),
   },
 };
 
